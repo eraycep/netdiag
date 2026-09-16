@@ -1,0 +1,102 @@
+package ebpfcollector
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/cilium/ebpf/link"
+	"github.com/eray/netdiag/internal/model"
+)
+
+type ConnectCollector struct {
+	objects tcpConnectObjects
+	links   []link.Link
+}
+
+const tcpConnectLatencyBucketCount = 7
+
+type connectLatencyBucketMap interface {
+	Lookup(key, valueOut interface{}) error
+}
+
+func NewConnectCollector() (*ConnectCollector, error) {
+	var objects tcpConnectObjects
+	var links []link.Link
+	if err := loadTcpConnectObjects(&objects, nil); err != nil {
+		return nil, fmt.Errorf("load tcp connect programs: %w", err)
+	}
+
+	tcpV4Kprobe, err := link.Kprobe("tcp_v4_connect", objects.TcpV4Connect, nil)
+	if err != nil {
+		objects.Close()
+		return nil, fmt.Errorf("attach tcp_v4_connect kprobe: %w", err)
+	}
+	links = append(links, tcpV4Kprobe)
+
+	tcpV6Kprobe, err := link.Kprobe("tcp_v6_connect", objects.TcpV6Connect, nil)
+	if err != nil {
+		closeConnectResources(objects, links)
+		return nil, fmt.Errorf("attach tcp_v6_connect kprobe: %w", err)
+	}
+	links = append(links, tcpV6Kprobe)
+
+	setStateTracepoint, err := link.Tracepoint("sock", "inet_sock_set_state", objects.HandleSetState, nil)
+	if err != nil {
+		closeConnectResources(objects, links)
+		return nil, fmt.Errorf("attach inet_sock_set_state tracepoint: %w", err)
+	}
+	links = append(links, setStateTracepoint)
+
+	return &ConnectCollector{objects: objects, links: links}, nil
+}
+
+func (c *ConnectCollector) Close() error {
+	if c == nil {
+		return nil
+	}
+	return closeConnectResources(c.objects, c.links)
+}
+
+func closeConnectResources(objects tcpConnectObjects, links []link.Link) error {
+	errs := make([]error, 0, len(links)+1)
+	for _, attachedLink := range links {
+		if attachedLink == nil {
+			continue
+		}
+		errs = append(errs, attachedLink.Close())
+	}
+	errs = append(errs, objects.Close())
+	return errors.Join(errs...)
+}
+
+func (c *ConnectCollector) Sample() (model.EBPFConnectStats, error) {
+	if c == nil {
+		return model.EBPFConnectStats{}, errors.New("eBPF connect collector is not initialized")
+	}
+
+	buckets, err := readConnectLatencyBuckets(c.objects.TcpConnectLatencyBuckets)
+	if err != nil {
+		return model.EBPFConnectStats{}, err
+	}
+
+	return model.EBPFConnectStats{
+		LatencyBuckets: buckets,
+	}, nil
+}
+
+func readConnectLatencyBuckets(bucketMap connectLatencyBucketMap) ([]uint64, error) {
+	buckets := make([]uint64, tcpConnectLatencyBucketCount)
+
+	for i := range buckets {
+		key := uint32(i)
+		var value uint64
+
+		if err := bucketMap.Lookup(&key, &value); err != nil {
+			return nil, fmt.Errorf("read TCP connect latency bucket %d: %w", i, err)
+		}
+
+		buckets[i] = value
+	}
+
+	return buckets, nil
+}

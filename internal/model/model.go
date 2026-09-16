@@ -229,3 +229,7 @@ type CollectorManifest struct {
 	VisibilityScope string          `json:"visibility_scope"`
 	FailureReason   string          `json:"failure_reason,omitempty"`
 }
+
+type EBPFConnectStats struct {
+	LatencyBuckets []uint64 `json:"latency_buckets,omitempty"`
+}
