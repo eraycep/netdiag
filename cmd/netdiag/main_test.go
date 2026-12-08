@@ -45,6 +45,63 @@ func TestAtomicWriteRecording(t *testing.T) {
 	assertFileMode(t, path, 0o600)
 }
 
+type fakeRecordingEBPFCollector struct {
+	connectAvailable bool
+}
+
+func (f *fakeRecordingEBPFCollector) Sample(int) (model.EBPFStats, error) {
+	if f.connectAvailable {
+		return model.EBPFStats{TCPConnect: &model.EBPFConnectStats{LatencyBuckets: []uint64{10, 0, 0, 0, 0, 0, 0}}}, nil
+	}
+	return model.EBPFStats{TCPRetransmitEvents: 42, FeatureErrors: []model.EBPFFeatureError{{Name: model.EBPFFeatureTCPConnectLatency, Error: "connect read failed"}}}, nil
+}
+func (f *fakeRecordingEBPFCollector) Features() []model.EBPFFeatureStatus {
+	features := ebpfcollector.EnabledFeatures()
+	for i := range features {
+		if (features[i].Name == model.EBPFFeatureTCPConnectLatency) != f.connectAvailable {
+			features[i].Status = model.CollectorUnavailable
+			features[i].Reason = "probe unavailable"
+		}
+	}
+	return features
+}
+func (*fakeRecordingEBPFCollector) Close() error { return nil }
+
+func TestRecordPreservesIndependentEBPFFeatures(t *testing.T) {
+	previous := newEBPFCollector
+	t.Cleanup(func() { newEBPFCollector = previous })
+	for _, connectAvailable := range []bool{true, false} {
+		newEBPFCollector = func() (recordingEBPFCollector, error) {
+			return &fakeRecordingEBPFCollector{connectAvailable: connectAvailable}, nil
+		}
+		path := filepath.Join(t.TempDir(), "capture.json")
+		if err := record([]string{"--duration=30s", "--max-samples=1", "--output=" + path}); err != nil {
+			t.Fatal(err)
+		}
+		r, err := readRecording(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stats := r.Samples[0].EBPF
+		if stats == nil || (stats.TCPConnect != nil) != connectAvailable {
+			t.Fatalf("wrong sample availability: %+v", stats)
+		}
+		if connectAvailable {
+			if stats.TCPConnect.LatencyBuckets[0] != 10 {
+				t.Fatal("lost connect counts")
+			}
+			assertCollectorStatus(t, r.Collectors, "ebpf_tcp_connect", model.CollectorEnabled)
+			assertCollectorStatus(t, r.Collectors, "ebpf_tcp_retransmit", model.CollectorUnavailable)
+		} else {
+			if stats.TCPRetransmitEvents != 42 || len(stats.FeatureErrors) != 1 {
+				t.Fatalf("lost data: %+v", stats)
+			}
+			assertCollectorStatus(t, r.Collectors, "ebpf_tcp_connect", model.CollectorUnavailable)
+			assertCollectorStatus(t, r.Collectors, "ebpf_tcp_retransmit", model.CollectorEnabled)
+		}
+	}
+}
+
 func TestAtomicWriteRecordingReplacesExistingFileWithRestrictedPermissions(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "capture.json")
@@ -111,8 +168,8 @@ func TestRecordStopsAtMaximumSampleCount(t *testing.T) {
 	if recording.Samples[0].ElapsedNanos < 0 {
 		t.Fatalf("elapsed time = %d, want a nonnegative value", recording.Samples[0].ElapsedNanos)
 	}
-	if len(recording.EBPFFeatures) != 3 {
-		t.Fatalf("eBPF feature count = %d, want 3", len(recording.EBPFFeatures))
+	if len(recording.EBPFFeatures) != 4 {
+		t.Fatalf("eBPF feature count = %d, want 4", len(recording.EBPFFeatures))
 	}
 	for _, feature := range recording.EBPFFeatures {
 		if feature.Status != model.CollectorDisabled {
@@ -126,7 +183,7 @@ func TestRecordStopsAtMaximumSampleCount(t *testing.T) {
 
 func TestRecordSerializesUnavailableEBPFFeatures(t *testing.T) {
 	oldNewEBPFCollector := newEBPFCollector
-	newEBPFCollector = func() (*ebpfcollector.Collector, error) {
+	newEBPFCollector = func() (recordingEBPFCollector, error) {
 		return nil, errors.New("load tcp retransmit programs: permission denied")
 	}
 	t.Cleanup(func() {
@@ -159,8 +216,8 @@ func TestRecordSerializesUnavailableEBPFFeatures(t *testing.T) {
 	}
 
 	assertCollectorStatus(t, recording.Collectors, "ebpf_tcp_retransmit", model.CollectorUnavailable)
-	if len(recording.EBPFFeatures) != 3 {
-		t.Fatalf("eBPF feature count = %d, want 3", len(recording.EBPFFeatures))
+	if len(recording.EBPFFeatures) != 4 {
+		t.Fatalf("eBPF feature count = %d, want 4", len(recording.EBPFFeatures))
 	}
 	for _, feature := range recording.EBPFFeatures {
 		if feature.Status != model.CollectorUnavailable {
@@ -482,8 +539,8 @@ func TestBuildCollectorManifest(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			manifest := buildCollectorManifest(tt.iface, tt.pid, tt.useEBPF, tt.useTCPInfo)
-			if len(manifest) != 10 {
-				t.Fatalf("got %d collectors, want 10", len(manifest))
+			if len(manifest) != 11 {
+				t.Fatalf("got %d collectors, want 11", len(manifest))
 			}
 			assertCollectorStatus(t, manifest, "proc_tcp", model.CollectorEnabled)
 			assertCollectorStatus(t, manifest, "proc_tcp_sockets", model.CollectorEnabled)
@@ -494,6 +551,7 @@ func TestBuildCollectorManifest(t *testing.T) {
 			assertCollectorStatus(t, manifest, "proc_interrupts", tt.interfaceStatus)
 			assertCollectorStatus(t, manifest, "tc_qdisc", tt.interfaceStatus)
 			assertCollectorStatus(t, manifest, "ebpf_tcp_retransmit", tt.ebpfStatus)
+			assertCollectorStatus(t, manifest, "ebpf_tcp_connect", tt.ebpfStatus)
 			assertCollectorStatus(t, manifest, "ss_tcp_info", tt.tcpInfoStatus)
 		})
 	}

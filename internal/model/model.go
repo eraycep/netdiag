@@ -8,6 +8,7 @@ const (
 	EBPFFeatureTCPRetransmitEvents    = "tcp_retransmit_events"
 	EBPFFeatureTCPRetransmitIPv4Flows = "tcp_retransmit_ipv4_flows"
 	EBPFFeatureTCPRetransmitIPv6Flows = "tcp_retransmit_ipv6_flows"
+	EBPFFeatureTCPConnectLatency      = "tcp_connect_latency"
 )
 
 type CollectorStatus string
@@ -194,6 +195,7 @@ type InterfaceStats struct {
 }
 
 type EBPFStats struct {
+	TCPConnect                      *EBPFConnectStats   `json:"tcp_connect,omitempty"`
 	TCPRetransmitEvents             uint64              `json:"tcp_retransmit_events"`
 	TCPRetransmitFlows              []TCPRetransmitFlow `json:"tcp_retransmit_flows,omitempty"`
 	TCPRetransmitFlowsTruncated     bool                `json:"tcp_retransmit_flows_truncated,omitempty"`
@@ -231,5 +233,7 @@ type CollectorManifest struct {
 }
 
 type EBPFConnectStats struct {
+	// Disjoint cumulative counts: <1ms, [1,5)ms, [5,10)ms, [10,50)ms,
+	// [50,100)ms, [100,500)ms, and >=500ms. Only completed connects count.
 	LatencyBuckets []uint64 `json:"latency_buckets,omitempty"`
 }

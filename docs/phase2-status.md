@@ -1,6 +1,6 @@
 # Phase 2 status: per-flow TCP and scheduler attribution
 
-Status: implementation checkpoint as of August 18, 2026.
+Status: implementation checkpoint as of December 8, 2026.
 
 Phase 2 is now useful for controlled local TCP latency experiments, but it is
 not complete per-flow causality. The current implementation preserves bounded
@@ -9,6 +9,8 @@ evidence and reports visibility gaps instead of claiming exact root cause.
 ## Implemented evidence
 
 - Host-wide eBPF `tcp_retransmit_skb` event counts.
+- Host-wide IPv4/IPv6 completed-connect latency histograms recorded by eBPF,
+  with independent availability, conservative analysis and baseline comparison.
 - Bounded IPv4 and IPv6 eBPF retransmit flow counters.
 - Recording-level eBPF feature visibility for enabled, disabled and unavailable
   signals.
@@ -38,8 +40,8 @@ evidence and reports visibility gaps instead of claiming exact root cause.
 
 ## Remaining gaps
 
-- Connect latency is measured by the synthetic workload client, but it is not
-  collected by `netdiag record` and is not attributed to kernel-path stages.
+- Connect latency is recorded as aggregate buckets, without exact percentiles,
+  failed/incomplete connection latency or attribution to kernel-path stages.
 - TCP RTT has a conservative threshold-based analysis rule behind `--tcp-info`.
 - Congestion metadata from `ss -tin` is recorded as supporting evidence, but
   deeper congestion attribution is not implemented.
@@ -73,7 +75,6 @@ evidence and reports visibility gaps instead of claiming exact root cause.
 
 ## Suggested next engineering direction
 
-The next deeper TCP step should be recorder-level connect-latency collection if
-connection establishment is the next target, or deeper congestion attribution
-if RTT classification needs more precision. Do not start both at once. Each
-needs its own analysis rules, experiments and privacy review.
+The next TCP step is validating recorder connect histograms under controlled
+path delay alongside workload connect timing. Deeper congestion attribution
+remains a separate follow-up.

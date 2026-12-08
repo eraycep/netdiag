@@ -194,6 +194,13 @@ func compareKeyDeltas(baseline, incident model.Recording) []KeyDeltaChange {
 	}
 
 	baselineFeatureErrors := ebpfFeatureErrorsDisplay(baseline)
+	if hasTCPConnectEvidence(baseline) || hasTCPConnectEvidence(incident) {
+		changes = append(changes, KeyDeltaChange{
+			Name:            "TCP connect latency",
+			BaselineDisplay: tcpConnectDisplay(baseline),
+			IncidentDisplay: tcpConnectDisplay(incident),
+		})
+	}
 	incidentFeatureErrors := ebpfFeatureErrorsDisplay(incident)
 	if baselineFeatureErrors != "none" || incidentFeatureErrors != "none" {
 		changes = append(changes, KeyDeltaChange{

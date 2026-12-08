@@ -89,6 +89,9 @@ func Analyze(r model.Recording) ([]Finding, error) {
 	if finding, ok := analyzeTCPInfoRTT(r.Samples); ok {
 		findings = append(findings, finding)
 	}
+	if finding, ok := analyzeTCPConnectLatency(r); ok {
+		findings = append(findings, finding)
+	}
 	if finding, ok := analyzeProcessSchedstat(first, last); ok {
 		findings = append(findings, finding)
 	}
@@ -744,6 +747,15 @@ func detectCounterResets(samples []model.Sample, useElapsed bool) counterResetSt
 			ebpfReset := decreased(current.EBPF.TCPRetransmitEvents, previous.EBPF.TCPRetransmitEvents)
 			result.ebpf = result.ebpf || ebpfReset
 			record("eBPF TCP retransmit", ebpfReset)
+		}
+		previousConnect, previousOK := connectBuckets(previous)
+		currentConnect, currentOK := connectBuckets(current)
+		if previousOK && currentOK {
+			reset := false
+			for bucket := range currentConnect {
+				reset = reset || currentConnect[bucket] < previousConnect[bucket]
+			}
+			record("eBPF TCP connect latency", reset)
 		}
 
 		qdiscReset, qdiscEvidence := qdiscCounterResetEvidence(previous.Qdisc, current.Qdisc, start, end)

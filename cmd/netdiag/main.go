@@ -50,7 +50,19 @@ func usage() error {
 	return nil
 }
 
-var newEBPFCollector = ebpfcollector.New
+type recordingEBPFCollector interface {
+	Sample(int) (model.EBPFStats, error)
+	Features() []model.EBPFFeatureStatus
+	Close() error
+}
+
+var newEBPFCollector = func() (recordingEBPFCollector, error) {
+	collector, err := ebpfcollector.New()
+	if err != nil {
+		return nil, err
+	}
+	return collector, nil
+}
 
 func record(args []string) error {
 	fs := flag.NewFlagSet("record", flag.ContinueOnError)
@@ -59,7 +71,7 @@ func record(args []string) error {
 	iface := fs.String("interface", "", "network interface to monitor")
 	pid := fs.Int("pid", 0, "process ID to monitor with /proc/<pid>/schedstat")
 	output := fs.String("output", "capture.json", "output recording")
-	useEBPF := fs.Bool("ebpf", true, "collect TCP retransmit tracepoint events when permitted")
+	useEBPF := fs.Bool("ebpf", true, "collect TCP retransmissions and connect latency when permitted")
 	maxSamples := fs.Int("max-samples", 3600, "maximum samples")
 	maxEBPFFlows := fs.Int("max-ebpf-flows", 128, "maximum eBPF per-flow entries to store per sample")
 	maxEBPFFlowSamples := fs.Int("max-ebpf-flow-samples", -1, "maximum samples that serialize eBPF per-flow entries; -1 means unlimited")
@@ -115,7 +127,7 @@ func record(args []string) error {
 		return errors.New("max tcp info sockets must be 0 or greater")
 	}
 
-	var bpfCollector *ebpfcollector.Collector
+	var bpfCollector recordingEBPFCollector
 	if *useEBPF {
 		var err error
 		bpfCollector, err = newEBPFCollector()
@@ -123,10 +135,14 @@ func record(args []string) error {
 			if updateErr := updateCollectorStatus(r.Collectors, "ebpf_tcp_retransmit", model.CollectorUnavailable, err.Error()); updateErr != nil {
 				return updateErr
 			}
+			if updateErr := updateCollectorStatus(r.Collectors, "ebpf_tcp_connect", model.CollectorUnavailable, err.Error()); updateErr != nil {
+				return updateErr
+			}
 			r.EBPFFeatures = ebpfcollector.UnavailableFeatures(err.Error())
 			fmt.Fprintf(os.Stderr, "netdiag: eBPF unavailable; continuing with host counters: %v\n", err)
 		} else {
 			r.EBPFFeatures = bpfCollector.Features()
+			syncEBPFCollectorStatuses(&r)
 			defer bpfCollector.Close()
 		}
 	}
@@ -213,9 +229,12 @@ func record(args []string) error {
 					return updateErr
 				}
 				r.EBPFFeatures = ebpfcollector.UnavailableFeatures(err.Error())
+				syncEBPFCollectorStatuses(&r)
 				_ = bpfCollector.Close()
 				bpfCollector = nil
 			} else {
+				r.EBPFFeatures = bpfCollector.Features()
+				syncEBPFCollectorStatuses(&r)
 				stats = ebpfFlowBudget.apply(stats, flowsOmittedByBudget)
 				sample.EBPF = &stats
 			}
@@ -417,10 +436,30 @@ func buildCollectorManifest(iface string, pid int, useEBPF bool, useTCPInfo bool
 			VisibilityScope: "host-wide TCP retransmission events; not scoped to an interface, process, socket, or flow",
 		},
 		{
+			CollectorName:   "ebpf_tcp_connect",
+			Status:          ebpfStatus,
+			VisibilityScope: "host-wide completed TCP connect latency histogram; not scoped to interface or process",
+		},
+		{
 			CollectorName:   "ss_tcp_info",
 			Status:          tcpInfoStatus,
 			VisibilityScope: "network-namespace TCP RTT and congestion details from ss -tin; includes endpoint metadata",
 		},
+	}
+}
+
+func syncEBPFCollectorStatuses(r *model.Recording) {
+	for _, feature := range r.EBPFFeatures {
+		name := ""
+		switch feature.Name {
+		case model.EBPFFeatureTCPRetransmitEvents:
+			name = "ebpf_tcp_retransmit"
+		case model.EBPFFeatureTCPConnectLatency:
+			name = "ebpf_tcp_connect"
+		}
+		if name != "" {
+			_ = updateCollectorStatus(r.Collectors, name, feature.Status, feature.Reason)
+		}
 	}
 }
 
