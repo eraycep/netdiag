@@ -440,7 +440,7 @@ validates the elevated TCP RTT finding. See
 [docs/experiments/tcp-rtt-delay.md](docs/experiments/tcp-rtt-delay.md) for
 expected RTT evidence and visibility limits.
 
-Run the workload-level TCP connect-latency experiment with:
+Run the TCP connect-latency experiment with:
 
 ```sh
 make experiment-connect-latency
@@ -448,7 +448,9 @@ make experiment-connect-latency
 
 It runs `netdiag-workload client --new-connection` against a temporary
 namespace workload and validates that `tc netem delay` increases connect
-latency. See
+latency in both workload timing and recorded eBPF histogram deltas. It saves
+baseline/impaired JSON captures, analysis reports and a comparison. The default
+delay is 150 ms; set `STRICT=1` to require the expected histogram shift. See
 [docs/experiments/connect-latency.md](docs/experiments/connect-latency.md) for
 expected output and visibility limits.
 
