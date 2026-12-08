@@ -358,10 +358,14 @@ The generated files are committed so users do not need Clang to build the CLI.
 
 ## Privileged integration test
 
-The eBPF integration tests load the real `tcp_retransmit_skb` program, create
+The retransmission integration tests load the real `tcp_retransmit_skb` program, create
 isolated network namespaces, apply 100% packet loss to each namespace's loopback
 device, and verify that the BPF event count increases with matching IPv4 and
 IPv6 loopback flow entries. They do not modify the host network namespace.
+
+The connect-latency integration tests load the connect kprobes and state-change
+tracepoint, create IPv4/IPv6 loopback connections, and verify that latency
+buckets increase. `make test-integration` runs both test groups.
 
 Requirements:
 
@@ -379,10 +383,10 @@ make test-integration
 Equivalent direct command:
 
 ```sh
-sudo env NETDIAG_ROOT_TESTS=1 /usr/local/go/bin/go test -count=1 -v ./internal/ebpfcollector -run '^TestTCPRetransmit.*Integration$'
+sudo env NETDIAG_ROOT_TESTS=1 /usr/local/go/bin/go test -count=1 -v ./internal/ebpfcollector -run '^TestTCP(Retransmit|ConnectLatency).*Integration$'
 ```
 
-Regular `make test` remains unprivileged and skips this test.
+Regular `make test` remains unprivileged and skips these integration tests.
 
 ## Controlled experiments
 
