@@ -109,6 +109,59 @@ func TestReadQdiscRejectsInvalidInterfaceName(t *testing.T) {
 	assertErrorContains(t, err, "invalid interface name")
 }
 
+func TestParseQdiscBacklogSizes(t *testing.T) {
+	for _, tt := range []struct {
+		text string
+		want uint64
+	}{
+		{"0b", 0},
+		{"123B", 123},
+		{"2Kb", 2048},
+		{"2kb", 2048},
+		{"3MB", 3 << 20},
+		{"4Gb", 4 << 30},
+		{"18446744073709551615b", ^uint64(0)},
+	} {
+		t.Run(tt.text, func(t *testing.T) {
+			raw := "qdisc netem 8003: root refcnt 2 limit 1000 delay 150ms\n" +
+				" Sent 10000 bytes 80 pkt (dropped 0, overlimits 0 requeues 0)\n" +
+				" backlog " + tt.text + " 16p requeues 0\n"
+			got, err := parseQdiscStats("eth0", raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got.Qdiscs) != 1 {
+				t.Fatalf("got %+v", got)
+			}
+			q := got.Qdiscs[0]
+			if q.BacklogBytes != tt.want || q.BacklogPackets != 16 || q.Bytes != 10000 {
+				t.Fatalf("got %+v, want backlog %d bytes and 16 packets", q, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseQdiscRejectsInvalidBacklogSizes(t *testing.T) {
+	for _, line := range []string{
+		"backlog -2Kb 16p requeues 0",
+		"backlog 2Tb 16p requeues 0",
+		"backlog 2Kb 16px requeues 0",
+		"backlog 2Kb -16p requeues 0",
+		"backlog 18446744073709551616b 16p requeues 0",
+		"backlog 18014398509481984Kb 16p requeues 0",
+		"backlog 17592186044416Mb 16p requeues 0",
+		"backlog 17179869184Gb 16p requeues 0",
+		"backlog 2Kb 18446744073709551616p requeues 0",
+	} {
+		t.Run(line, func(t *testing.T) {
+			_, err := parseQdiscStats("eth0", "qdisc netem 8003: root\n"+line)
+			if err == nil {
+				t.Fatal("expected error")
+			}
+		})
+	}
+}
+
 func TestReadQdiscReturnsEmptyWithoutInterface(t *testing.T) {
 	got, err := Collector{}.readQdisc("")
 	assertErrorContains(t, err, "")
@@ -127,7 +180,7 @@ func TestReadQdiscUsesCommandOutput(t *testing.T) {
 		return []byte(strings.Join([]string{
 			"qdisc fq_codel 0: root refcnt 2",
 			" Sent 10 bytes 2 pkt (dropped 1, overlimits 0 requeues 0)",
-			" backlog 0b 0p requeues 0",
+			" backlog 2Kb 16p requeues 0",
 		}, "\n")), nil
 	}
 
@@ -137,7 +190,7 @@ func TestReadQdiscUsesCommandOutput(t *testing.T) {
 		t.Fatalf("command iface = %q, want eth0", gotIface)
 	}
 	want := model.QdiscStats{Qdiscs: []model.QdiscLineStats{
-		{Interface: "eth0", Kind: "fq_codel", Handle: "0", Parent: "root", Bytes: 10, Packets: 2, Drops: 1},
+		{Interface: "eth0", Kind: "fq_codel", Handle: "0", Parent: "root", Bytes: 10, Packets: 2, Drops: 1, BacklogBytes: 2048, BacklogPackets: 16},
 	}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)

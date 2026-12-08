@@ -17,8 +17,8 @@ import (
 var (
 	// Matches: Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0)
 	line2Regex = regexp.MustCompile(`Sent\s+(?P<bytes>\d+)\s+bytes\s+(?P<pkts>\d+)\s+pkt\s+\(dropped\s+(?P<drops>\d+),\s+overlimits\s+(?P<overlimits>\d+)\s+requeues\s+(?P<requeues>\d+)\)`)
-	// Matches: backlog 0b 0p ...
-	line3Regex = regexp.MustCompile(`backlog\s+(?P<bbytes>\d+)[bB]\s+(?P<bpkts>\d+)[pP]`)
+	// tc uses binary size suffixes: backlog 2Kb 16p ...
+	line3Regex = regexp.MustCompile(`^backlog\s+(?P<bbytes>\d+)(?P<bunit>[kKmMgG]?)[bB]\s+(?P<bpkts>\d+)[pP](\s|$)`)
 
 	qdiscCommand = func(ctx context.Context, iface string) ([]byte, error) {
 		if _, err := exec.LookPath("tc"); err != nil {
@@ -142,6 +142,21 @@ func applyBacklogLine(qdisc *model.QdiscLineStats, line string) error {
 	if qdisc.BacklogBytes, err = parseRequiredUint(matches, "bbytes"); err != nil {
 		return err
 	}
+	// iproute2's sprint_size formats Kb/Mb/Gb with powers of 1024.
+	// Scaled text can be rounded by tc; this recovers the displayed size.
+	multiplier := uint64(1)
+	switch strings.ToLower(matches["bunit"]) {
+	case "k":
+		multiplier = 1 << 10
+	case "m":
+		multiplier = 1 << 20
+	case "g":
+		multiplier = 1 << 30
+	}
+	if qdisc.BacklogBytes > ^uint64(0)/multiplier {
+		return fmt.Errorf("qdisc backlog byte count overflows uint64 in %q", line)
+	}
+	qdisc.BacklogBytes *= multiplier
 	if qdisc.BacklogPackets, err = parseRequiredUint(matches, "bpkts"); err != nil {
 		return err
 	}
