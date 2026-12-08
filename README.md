@@ -82,7 +82,25 @@ Measure workload-level TCP connect latency with the synthetic workload client:
 ```
 
 `--new-connection` disables keepalives so each request creates a TCP
-connection. This is workload output, not `netdiag record` evidence.
+connection. This measures client-side connect latency. With `--ebpf=true`,
+`netdiag record` also records a separate kernel-observed connect histogram.
+
+Connect data appears under `samples[].ebpf.tcp_connect.latency_buckets` as seven
+disjoint cumulative counts: `<1ms`, `[1,5)ms`, `[5,10)ms`, `[10,50)ms`,
+`[50,100)ms`, `[100,500)ms`, and `>=500ms`. Counts include completed outbound
+TCP connections across the host, without interface or process filtering. The
+`tcp_connect` field is absent when unavailable; seven zeros mean collection
+worked but no completions were observed. The `tcp_connect_latency` feature and
+`ebpf_tcp_connect` collector statuses record availability independently from
+retransmission collection. Sampling errors appear in `ebpf.feature_errors`.
+Analysis reports a possible elevated-connect-latency finding when at least 10
+connects completed during the capture and at least 10% took 100 ms or longer.
+These are initial diagnostic thresholds, not an application SLO. Analysis and
+comparison use first-to-last bucket deltas, excluding pre-capture completions.
+Comparison shows completed counts and the proportion taking at least 100 ms.
+Missing/invalid samples and counter resets make the interval unavailable for
+connect analysis. Histogram buckets do not provide exact percentiles, DNS time,
+or HTTP request latency, and exclude failed/incomplete connections.
 
 Disable eBPF explicitly when running unprivileged:
 
@@ -187,6 +205,7 @@ than serialized.
 | IRQ counts and affinity | `/proc/interrupts`, `/proc/irq/*/smp_affinity_list`, `/sys/class/net/*/device/msi_irqs` | selected interface when discoverable |
 | Qdisc counters | `tc -s qdisc show dev <iface>` | selected interface |
 | TCP retransmit tracepoint count | eBPF `tcp_retransmit_skb` | host-wide |
+| Completed TCP connect latency histogram | eBPF connect kprobes and `inet_sock_set_state` | host-wide, IPv4 and IPv6 |
 | TCP retransmit per-flow counters | eBPF `tcp_retransmit_skb` | bounded IPv4 and IPv6 flow tuples, host-wide source, truncated by `--max-ebpf-flows` |
 | Host metadata | hostname, kernel release | host |
 

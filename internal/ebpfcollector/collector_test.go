@@ -144,8 +144,8 @@ func TestFeatureStatusHelpersReturnFreshStatuses(t *testing.T) {
 	unavailable := UnavailableFeatures("permission denied")
 	disabled := DisabledFeatures()
 
-	if len(enabled) != 3 || len(unavailable) != 3 || len(disabled) != 3 {
-		t.Fatalf("feature counts = enabled %d unavailable %d disabled %d, want all 3", len(enabled), len(unavailable), len(disabled))
+	if len(enabled) != 4 || len(unavailable) != 4 || len(disabled) != 4 {
+		t.Fatalf("feature counts = enabled %d unavailable %d disabled %d, want all 4", len(enabled), len(unavailable), len(disabled))
 	}
 
 	for _, feature := range enabled {
@@ -174,15 +174,16 @@ func TestFeatureStatusHelpersReturnFreshStatuses(t *testing.T) {
 }
 
 func TestCollectorFeaturesReturnsEnabledFeatureStatuses(t *testing.T) {
-	var collector Collector
+	collector := Collector{features: EnabledFeatures()}
 
 	features := collector.Features()
 
-	if len(features) != 3 {
-		t.Fatalf("feature count = %d, want 3", len(features))
+	if len(features) != 4 {
+		t.Fatalf("feature count = %d, want 4", len(features))
 	}
 
 	wantNames := map[string]struct{}{
+		model.EBPFFeatureTCPConnectLatency:      {},
 		model.EBPFFeatureTCPRetransmitEvents:    {},
 		model.EBPFFeatureTCPRetransmitIPv4Flows: {},
 		model.EBPFFeatureTCPRetransmitIPv6Flows: {},

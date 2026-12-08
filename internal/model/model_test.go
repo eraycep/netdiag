@@ -7,6 +7,30 @@ import (
 	"testing"
 )
 
+func TestEBPFConnectJSONAvailability(t *testing.T) {
+	for _, present := range []bool{false, true} {
+		stats := EBPFStats{}
+		if present {
+			stats.TCPConnect = &EBPFConnectStats{LatencyBuckets: []uint64{0, 1, 0, 2, 0, 3, 0}}
+		}
+		r := Recording{Version: FormatVersion, Samples: []Sample{{EBPF: &stats}}}
+		data, err := json.Marshal(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(data), "\"tcp_connect\"") != present {
+			t.Fatalf("wrong availability: %s", data)
+		}
+		var got Recording
+		if err := json.Unmarshal(data, &got); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got.Samples[0].EBPF, &stats) {
+			t.Fatalf("round trip mismatch: %s", data)
+		}
+	}
+}
+
 func TestCollectorManifestJSONOmitsEmptyFailureReason(t *testing.T) {
 	manifest := CollectorManifest{
 		CollectorName:   "proc_tcp",

@@ -196,13 +196,17 @@ Implemented:
 - [x] Workload-level TCP connect latency measurement in `netdiag-workload`
   client, including one-connection-per-request mode.
 - [x] Reproducible workload-level TCP connect-latency experiment.
+- [x] Host-wide IPv4/IPv6 eBPF completed-connect histogram in `netdiag record`,
+  with independent feature availability and sample errors.
+- [x] Conservative connect-latency analysis and baseline comparison using
+  histogram deltas; exact percentiles are not inferred.
 
 Remaining:
 
 - Expand the CO-RE eBPF collector with feature detection and graceful
   degradation beyond the initial host-wide tracepoint counter.
-- Track connect latency in `netdiag record`, deeper congestion attribution and
-  per-flow socket attribution.
+- Validate recorder connect histograms under controlled path delay; extend
+  deeper congestion attribution and per-flow socket attribution.
 - Correlate flow events without retaining payloads.
 - Add broader capture budgets, sampling and cardinality controls for future
   eBPF event types.

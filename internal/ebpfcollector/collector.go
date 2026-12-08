@@ -13,7 +13,7 @@ import (
 
 // Collector counts kernel TCP retransmit tracepoint events. It deliberately
 // keeps no packet payloads or process identifiers.
-type Collector struct {
+type retransmitCollector struct {
 	objects tcpRetransmitObjects
 	link    link.Link
 }
@@ -31,9 +31,10 @@ var featureDefinitions = []model.EBPFFeatureStatus{
 		Name:            model.EBPFFeatureTCPRetransmitIPv6Flows,
 		VisibilityScope: "bounded IPv6 TCP retransmission flow counters",
 	},
+	{Name: model.EBPFFeatureTCPConnectLatency, VisibilityScope: "host-wide completed TCP connect latency histogram; not scoped to interface or process"},
 }
 
-func New() (*Collector, error) {
+func newRetransmitCollector() (*retransmitCollector, error) {
 	var objects tcpRetransmitObjects
 	if err := loadTcpRetransmitObjects(&objects, nil); err != nil {
 		return nil, fmt.Errorf("load tcp retransmit programs: %w", err)
@@ -45,10 +46,10 @@ func New() (*Collector, error) {
 		return nil, fmt.Errorf("attach tcp_retransmit_skb tracepoint: %w", err)
 	}
 
-	return &Collector{objects: objects, link: tracepoint}, nil
+	return &retransmitCollector{objects: objects, link: tracepoint}, nil
 }
 
-func (c *Collector) Sample(maxFlows int) (model.EBPFStats, error) {
+func (c *retransmitCollector) Sample(maxFlows int) (model.EBPFStats, error) {
 	if c == nil {
 		return model.EBPFStats{}, errors.New("eBPF collector is not initialized")
 	}
@@ -101,15 +102,11 @@ func (c *Collector) Sample(maxFlows int) (model.EBPFStats, error) {
 	}, nil
 }
 
-func (c *Collector) Close() error {
+func (c *retransmitCollector) Close() error {
 	if c == nil {
 		return nil
 	}
 	return errors.Join(c.link.Close(), c.objects.Close())
-}
-
-func (c *Collector) Features() []model.EBPFFeatureStatus {
-	return EnabledFeatures()
 }
 
 func ipv4String(addr uint32) string {
@@ -147,7 +144,7 @@ func retransmitIPv6FlowFromBPF(key tcpRetransmitFlowKeyIpv6, value tcpRetransmit
 	}
 }
 
-func (c *Collector) TCPRetransmitFlows() ([]model.TCPRetransmitFlow, error) {
+func (c *retransmitCollector) TCPRetransmitFlows() ([]model.TCPRetransmitFlow, error) {
 	iter := c.objects.TcpRetransmitFlowsIpv4.Iterate()
 
 	var key tcpRetransmitFlowKeyIpv4
@@ -167,7 +164,7 @@ func (c *Collector) TCPRetransmitFlows() ([]model.TCPRetransmitFlow, error) {
 	return flows, nil
 }
 
-func (c *Collector) TCPRetransmitFlowsIPv6() ([]model.TCPRetransmitFlow, error) {
+func (c *retransmitCollector) TCPRetransmitFlowsIPv6() ([]model.TCPRetransmitFlow, error) {
 	iter := c.objects.TcpRetransmitFlowsIpv6.Iterate()
 
 	var key tcpRetransmitFlowKeyIpv6
