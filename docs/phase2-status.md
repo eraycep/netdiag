@@ -35,8 +35,13 @@ evidence and reports visibility gaps instead of claiming exact root cause.
   socket queue tuples, highest TCP RTT, eBPF retransmit flows, eBPF feature
   errors and selected process scheduler counters.
 - Controlled experiments for packet loss, receive CPU concentration, qdisc
-  drops, TCP receive queues, TCP RTT delay, workload-level TCP connect latency
+  drops, TCP receive queues, TCP RTT delay, workload and recorder TCP connect latency
   and selected-process scheduler delay.
+- The completed-connect milestone is validated locally: controlled 150 ms
+  delay shifts the eBPF histogram, produces an incident-only finding, and is
+  reflected in comparison while qdisc and eBPF collectors remain available.
+- `make test-integration` covers IPv4/IPv6 retransmission and completed-connect
+  latency probes. Generated captures remain local, uncommitted artifacts.
 
 ## Remaining gaps
 
@@ -75,6 +80,8 @@ evidence and reports visibility gaps instead of claiming exact root cause.
 
 ## Suggested next engineering direction
 
-The next TCP step is validating recorder connect histograms under controlled
-path delay alongside workload connect timing. Deeper congestion attribution
-remains a separate follow-up.
+The next TCP step is failed-connect tracking, starting with tracked sockets
+that close before reaching established state. Name this counter precisely:
+it will not yet account for every immediate connect error. Validate it against
+a closed local port before adding it to recordings and comparison. Deeper
+congestion attribution remains a separate follow-up.

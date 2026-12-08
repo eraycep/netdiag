@@ -39,7 +39,7 @@ Completed:
   drops/overlimits findings.
 - Minimal eBPF loader, generated bindings and embedded object.
 - Host-wide `tcp_retransmit_skb` tracepoint counter.
-- Bounded IPv4 per-flow `tcp_retransmit_skb` counters with root-enabled
+- Bounded IPv4/IPv6 per-flow `tcp_retransmit_skb` counters with root-enabled
   integration coverage.
 - Per-sample eBPF retransmit-flow serialization limit with visible flow count
   and truncation metadata.
@@ -62,9 +62,9 @@ Completed:
 
 Current limitations:
 
-- The eBPF retransmit event count is host-wide. Bounded IPv4 per-flow
+- The eBPF retransmit event count is host-wide. Bounded IPv4/IPv6 per-flow
   retransmit counters are available, but they are not scoped to the selected
-  interface or process and do not include IPv6. Serialized per-flow entries are
+  interface or process. Serialized per-flow entries are
   capped by `--max-ebpf-flows` per sample.
 - Counter correlation cannot locate latency within the kernel path.
 - Procfs TCP counters are network-namespace scoped while the eBPF counter is
@@ -76,8 +76,9 @@ Current limitations:
 - Per-flow attribution now includes bounded IPv4 and IPv6 retransmit counters and
   bounded TCP socket queue tuples. RTT and basic congestion details are
   available through opt-in `ss -tin` collection, including conservative RTT
-  analysis and comparison. Connect latency, process ownership, deeper
-  congestion attribution, and exact request attribution are not implemented.
+  analysis and comparison. Completed-connect latency histograms are recorded
+  and analyzed; failed-connect tracking, process ownership, deeper congestion
+  attribution, and exact request attribution are not implemented.
 - Queue-level NIC driver counters are explicitly deferred to Phase 4; Phase 1
   uses interface, IRQ, qdisc, softirq and TCP counters only.
 - Baseline-versus-incident comparison currently compares finding sets,
@@ -200,13 +201,18 @@ Implemented:
   with independent feature availability and sample errors.
 - [x] Conservative connect-latency analysis and baseline comparison using
   histogram deltas; exact percentiles are not inferred.
+- [x] Controlled 150 ms connect-delay experiment validates the recorder,
+  incident-only finding and baseline comparison on the local test host.
+- [x] IPv4/IPv6 connect-latency root integration tests included alongside
+  retransmission tests in `make test-integration`.
 
 Remaining:
 
 - Expand the CO-RE eBPF collector with feature detection and graceful
   degradation beyond the initial host-wide tracepoint counter.
-- Validate recorder connect histograms under controlled path delay; extend
-  deeper congestion attribution and per-flow socket attribution.
+- Track failed TCP connects, starting with tracked sockets closed before
+  establishment; immediate connect errors require additional coverage.
+- Extend deeper congestion attribution and per-flow socket attribution.
 - Correlate flow events without retaining payloads.
 - Add broader capture budgets, sampling and cardinality controls for future
   eBPF event types.
