@@ -2,6 +2,7 @@
 *.json
 /benchmarks/results/
 /connect-latency-*.txt
+/tcp-connect-refused-*.txt
 /cpu-contention-*.txt
 /process-sched-delay-*.txt
 /qdisc-drop-*.txt

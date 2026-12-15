@@ -470,6 +470,17 @@ delay is 150 ms; set `STRICT=1` to require the expected histogram shift. See
 [docs/experiments/connect-latency.md](docs/experiments/connect-latency.md) for
 expected output and visibility limits.
 
+Validate tracked TCP closes before establishment with:
+
+```sh
+make experiment-connect-refused
+```
+
+It compares successful loopback connects against refused connects to a bound,
+non-listening port, saving captures, analysis and comparison reports. See
+[the refused-connect experiment](docs/experiments/tcp-connect-refused.md) for
+strict validation and host-wide visibility limits.
+
 ## Capture overhead benchmark
 
 Run the unprivileged recorder benchmark with:
