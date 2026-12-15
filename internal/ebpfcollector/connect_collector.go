@@ -74,13 +74,23 @@ func (c *ConnectCollector) Sample() (model.EBPFConnectStats, error) {
 		return model.EBPFConnectStats{}, errors.New("eBPF connect collector is not initialized")
 	}
 
-	buckets, err := readConnectLatencyBuckets(c.objects.TcpConnectLatencyBuckets)
+	return readConnectStats(c.objects.TcpConnectLatencyBuckets, c.objects.TcpConnectFailed)
+}
+
+func readConnectStats(bucketMap, failedMap connectLatencyBucketMap) (model.EBPFConnectStats, error) {
+	buckets, err := readConnectLatencyBuckets(bucketMap)
 	if err != nil {
 		return model.EBPFConnectStats{}, err
 	}
+	var key uint32
+	var closed uint64
+	if err := failedMap.Lookup(&key, &closed); err != nil {
+		return model.EBPFConnectStats{}, fmt.Errorf("read TCP connects closed before establishment: %w", err)
+	}
 
 	return model.EBPFConnectStats{
-		LatencyBuckets: buckets,
+		LatencyBuckets:          buckets,
+		ClosedBeforeEstablished: closed,
 	}, nil
 }
 

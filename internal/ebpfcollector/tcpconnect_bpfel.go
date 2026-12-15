@@ -69,6 +69,7 @@ type tcpConnectProgramSpecs struct {
 //
 // It can be passed ebpf.CollectionSpec.Assign.
 type tcpConnectMapSpecs struct {
+	TcpConnectFailed         *ebpf.MapSpec `ebpf:"tcp_connect_failed"`
 	TcpConnectLatencyBuckets *ebpf.MapSpec `ebpf:"tcp_connect_latency_buckets"`
 	TcpConnectStarts         *ebpf.MapSpec `ebpf:"tcp_connect_starts"`
 }
@@ -100,12 +101,14 @@ func (o *tcpConnectObjects) Close() error {
 //
 // It can be passed to loadTcpConnectObjects or ebpf.CollectionSpec.LoadAndAssign.
 type tcpConnectMaps struct {
+	TcpConnectFailed         *ebpf.Map `ebpf:"tcp_connect_failed"`
 	TcpConnectLatencyBuckets *ebpf.Map `ebpf:"tcp_connect_latency_buckets"`
 	TcpConnectStarts         *ebpf.Map `ebpf:"tcp_connect_starts"`
 }
 
 func (m *tcpConnectMaps) Close() error {
 	return _TcpConnectClose(
+		m.TcpConnectFailed,
 		m.TcpConnectLatencyBuckets,
 		m.TcpConnectStarts,
 	)

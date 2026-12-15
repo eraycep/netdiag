@@ -22,6 +22,13 @@ struct {
 
 struct {
     __uint(type, BPF_MAP_TYPE_ARRAY);
+    __uint(max_entries, 1);
+    __type(key, __u32);
+    __type(value, __u64);
+} tcp_connect_failed SEC(".maps");
+
+struct {
+    __uint(type, BPF_MAP_TYPE_ARRAY);
     __uint(max_entries, 7);
     __type(key, __u32);
     __type(value, __u64);
@@ -78,7 +85,17 @@ int handle_set_state(struct trace_event_raw_inet_sock_set_state *ctx)
         return 0;
 
     if (ctx->newstate == TCP_CLOSE) {
-        bpf_map_delete_elem(&tcp_connect_starts, &sk);
+        struct connect_start *start = bpf_map_lookup_elem(&tcp_connect_starts, &sk);
+
+        if (start) {
+            __u32 key = 0;
+            __u64 *count = bpf_map_lookup_elem(&tcp_connect_failed, &key);
+
+            if (count)
+                __sync_fetch_and_add(count, 1);
+
+            bpf_map_delete_elem(&tcp_connect_starts, &sk);
+        }
         return 0;
     }
 

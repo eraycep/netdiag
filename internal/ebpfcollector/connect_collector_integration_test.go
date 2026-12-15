@@ -1,10 +1,14 @@
 package ebpfcollector
 
 import (
+	"errors"
 	"net"
 	"os"
+	"strconv"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 func TestTCPConnectLatencyIntegration(t *testing.T) {
@@ -13,6 +17,81 @@ func TestTCPConnectLatencyIntegration(t *testing.T) {
 
 func TestTCPConnectLatencyIPv6Integration(t *testing.T) {
 	testTCPConnectLatencyIntegration(t, "tcp6", "::1")
+}
+
+func TestTCPConnectLatencyClosedBeforeEstablishedIntegration(t *testing.T) {
+	if os.Getenv(rootTestsEnvironment) != "1" {
+		t.Skip("set NETDIAG_ROOT_TESTS=1 and run as root to enable")
+	}
+	if os.Geteuid() != 0 {
+		t.Fatal("integration test requires root or equivalent BPF capabilities")
+	}
+	for _, network := range []string{"tcp4", "tcp6"} {
+		t.Run(network, func(t *testing.T) {
+			collector, err := NewConnectCollector()
+			if err != nil {
+				t.Fatalf("initialize connect collector: %v", err)
+			}
+			defer collector.Close()
+			address := nonListeningLoopbackAddress(t, network)
+			before, err := collector.Sample()
+			if err != nil {
+				t.Fatal(err)
+			}
+			const attempts = 10
+			for i := 0; i < attempts; i++ {
+				conn, err := net.DialTimeout(network, address, time.Second)
+				if conn != nil {
+					conn.Close()
+				}
+				if !errors.Is(err, unix.ECONNREFUSED) {
+					t.Fatalf("expected connection refused, got %v", err)
+				}
+			}
+			after, err := collector.Sample()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if after.ClosedBeforeEstablished < before.ClosedBeforeEstablished || after.ClosedBeforeEstablished-before.ClosedBeforeEstablished < attempts {
+				t.Fatalf("expected at least %d tracked closes: before=%d after=%d", attempts, before.ClosedBeforeEstablished, after.ClosedBeforeEstablished)
+			}
+			t.Logf("tracked closes before establishment: %d -> %d", before.ClosedBeforeEstablished, after.ClosedBeforeEstablished)
+		})
+	}
+}
+
+// Keep a port bound without listening, so it refuses connects and cannot be
+// taken by another listener between selecting the port and running the test.
+func nonListeningLoopbackAddress(t *testing.T, network string) string {
+	t.Helper()
+	family, address := unix.AF_INET, "127.0.0.1"
+	var bindAddress unix.Sockaddr = &unix.SockaddrInet4{Addr: [4]byte{127, 0, 0, 1}}
+	if network == "tcp6" {
+		family, address = unix.AF_INET6, "::1"
+		bindAddress = &unix.SockaddrInet6{Addr: [16]byte{15: 1}}
+	}
+	fd, err := unix.Socket(family, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, unix.IPPROTO_TCP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = unix.Close(fd) })
+	if err := unix.Bind(fd, bindAddress); err != nil {
+		t.Fatal(err)
+	}
+	bound, err := unix.Getsockname(fd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var port int
+	switch addr := bound.(type) {
+	case *unix.SockaddrInet4:
+		port = addr.Port
+	case *unix.SockaddrInet6:
+		port = addr.Port
+	default:
+		t.Fatalf("unexpected socket address: %T", bound)
+	}
+	return net.JoinHostPort(address, strconv.Itoa(port))
 }
 
 func testTCPConnectLatencyIntegration(t *testing.T, network, address string) {

@@ -11,7 +11,7 @@ func TestEBPFConnectJSONAvailability(t *testing.T) {
 	for _, present := range []bool{false, true} {
 		stats := EBPFStats{}
 		if present {
-			stats.TCPConnect = &EBPFConnectStats{LatencyBuckets: []uint64{0, 1, 0, 2, 0, 3, 0}}
+			stats.TCPConnect = &EBPFConnectStats{ClosedBeforeEstablished: 12, LatencyBuckets: []uint64{0, 1, 0, 2, 0, 3, 0}}
 		}
 		r := Recording{Version: FormatVersion, Samples: []Sample{{EBPF: &stats}}}
 		data, err := json.Marshal(r)

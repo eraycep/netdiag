@@ -102,6 +102,12 @@ Missing/invalid samples and counter resets make the interval unavailable for
 connect analysis. Histogram buckets do not provide exact percentiles, DNS time,
 or HTTP request latency, and exclude failed/incomplete connections.
 
+`samples[].ebpf.tcp_connect.closed_before_established` is a separate cumulative
+count of tracked sockets that reached close before establishment. It does not
+classify refusal, timeout or cancellation, and may miss immediate errors without
+a close transition, failed start-map insertions and LRU-evicted starts. The
+counter is recorded but is not yet included in analysis or comparison.
+
 Disable eBPF explicitly when running unprivileged:
 
 ```sh

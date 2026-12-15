@@ -19,6 +19,48 @@ func TestConnectCollectorSampleNil(t *testing.T) {
 	}
 }
 
+func TestReadConnectStats(t *testing.T) {
+	buckets := fakeConnectLatencyBucketMap{values: map[uint32]uint64{0: 5, 6: 2}}
+	for _, closed := range []uint64{0, 12} {
+		got, err := readConnectStats(buckets, fakeConnectLatencyBucketMap{values: map[uint32]uint64{0: closed}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.ClosedBeforeEstablished != closed || !reflect.DeepEqual(got.LatencyBuckets, []uint64{5, 0, 0, 0, 0, 0, 2}) {
+			t.Fatalf("unexpected stats: %+v", got)
+		}
+	}
+}
+
+func TestReadConnectStatsPropagatesErrors(t *testing.T) {
+	failure := errors.New("lookup failed")
+	ok := fakeConnectLatencyBucketMap{}
+	bad := fakeConnectLatencyBucketMap{err: failure}
+	for _, tt := range []struct {
+		buckets, failed fakeConnectLatencyBucketMap
+		message         string
+	}{
+		{bad, ok, "latency bucket 0"},
+		{ok, bad, "closed before establishment"},
+	} {
+		_, err := readConnectStats(tt.buckets, tt.failed)
+		if !errors.Is(err, failure) || !strings.Contains(err.Error(), tt.message) {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	}
+}
+
+func TestConnectFailedMapHasOneCounter(t *testing.T) {
+	spec, err := loadTcpConnect()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := spec.Maps["tcp_connect_failed"]
+	if m == nil || m.MaxEntries != 1 || m.KeySize != 4 || m.ValueSize != 8 {
+		t.Fatalf("unexpected failed map: %+v", m)
+	}
+}
+
 func TestReadConnectLatencyBuckets(t *testing.T) {
 	bucketMap := fakeConnectLatencyBucketMap{
 		values: map[uint32]uint64{
