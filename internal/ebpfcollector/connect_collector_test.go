@@ -26,7 +26,7 @@ func TestReadConnectStats(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.ClosedBeforeEstablished != closed || !reflect.DeepEqual(got.LatencyBuckets, []uint64{5, 0, 0, 0, 0, 0, 2}) {
+		if got.ClosedBeforeEstablished == nil || *got.ClosedBeforeEstablished != closed || !reflect.DeepEqual(got.LatencyBuckets, []uint64{5, 0, 0, 0, 0, 0, 2}) {
 			t.Fatalf("unexpected stats: %+v", got)
 		}
 	}

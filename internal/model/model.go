@@ -235,7 +235,8 @@ type CollectorManifest struct {
 type EBPFConnectStats struct {
 	// Cumulative tracked sockets closed before establishment. This excludes
 	// immediate errors without a close transition and starts lost to eviction.
-	ClosedBeforeEstablished uint64 `json:"closed_before_established"`
+	// Nil means not collected (including captures written before this field).
+	ClosedBeforeEstablished *uint64 `json:"closed_before_established,omitempty"`
 	// Disjoint cumulative counts: <1ms, [1,5)ms, [5,10)ms, [10,50)ms,
 	// [50,100)ms, [100,500)ms, and >=500ms. Only completed connects count.
 	LatencyBuckets []uint64 `json:"latency_buckets,omitempty"`

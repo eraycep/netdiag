@@ -90,7 +90,7 @@ func readConnectStats(bucketMap, failedMap connectLatencyBucketMap) (model.EBPFC
 
 	return model.EBPFConnectStats{
 		LatencyBuckets:          buckets,
-		ClosedBeforeEstablished: closed,
+		ClosedBeforeEstablished: &closed,
 	}, nil
 }
 

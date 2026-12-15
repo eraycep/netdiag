@@ -11,7 +11,8 @@ func TestEBPFConnectJSONAvailability(t *testing.T) {
 	for _, present := range []bool{false, true} {
 		stats := EBPFStats{}
 		if present {
-			stats.TCPConnect = &EBPFConnectStats{ClosedBeforeEstablished: 12, LatencyBuckets: []uint64{0, 1, 0, 2, 0, 3, 0}}
+			closed := uint64(12)
+			stats.TCPConnect = &EBPFConnectStats{ClosedBeforeEstablished: &closed, LatencyBuckets: []uint64{0, 1, 0, 2, 0, 3, 0}}
 		}
 		r := Recording{Version: FormatVersion, Samples: []Sample{{EBPF: &stats}}}
 		data, err := json.Marshal(r)
@@ -28,6 +29,47 @@ func TestEBPFConnectJSONAvailability(t *testing.T) {
 		if !reflect.DeepEqual(got.Samples[0].EBPF, &stats) {
 			t.Fatalf("round trip mismatch: %s", data)
 		}
+	}
+}
+
+func TestClosedBeforeEstablishedJSONAvailability(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		raw     string
+		present bool
+		want    uint64
+	}{
+		{"legacy histogram", `{"latency_buckets":[1,0,0,0,0,0,0]}`, false, 0},
+		{"null counter", `{"closed_before_established":null}`, false, 0},
+		{"measured zero", `{"closed_before_established":0}`, true, 0},
+		{"positive count", `{"closed_before_established":12}`, true, 12},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var stats EBPFConnectStats
+			if err := json.Unmarshal([]byte(tt.raw), &stats); err != nil {
+				t.Fatal(err)
+			}
+			if (stats.ClosedBeforeEstablished != nil) != tt.present {
+				t.Fatalf("wrong availability: %+v", stats)
+			}
+			if tt.present && *stats.ClosedBeforeEstablished != tt.want {
+				t.Fatalf("got %d, want %d", *stats.ClosedBeforeEstablished, tt.want)
+			}
+			data, err := json.Marshal(stats)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(data), `"closed_before_established"`) != tt.present {
+				t.Fatalf("wrong serialized availability: %s", data)
+			}
+			var decoded EBPFConnectStats
+			if err := json.Unmarshal(data, &decoded); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(decoded, stats) {
+				t.Fatalf("round trip mismatch: %s", data)
+			}
+		})
 	}
 }
 

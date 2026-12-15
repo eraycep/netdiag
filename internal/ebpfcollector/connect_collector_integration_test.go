@@ -52,10 +52,14 @@ func TestTCPConnectLatencyClosedBeforeEstablishedIntegration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if after.ClosedBeforeEstablished < before.ClosedBeforeEstablished || after.ClosedBeforeEstablished-before.ClosedBeforeEstablished < attempts {
-				t.Fatalf("expected at least %d tracked closes: before=%d after=%d", attempts, before.ClosedBeforeEstablished, after.ClosedBeforeEstablished)
+			if before.ClosedBeforeEstablished == nil || after.ClosedBeforeEstablished == nil {
+				t.Fatal("closed-before-establishment counter was not collected")
 			}
-			t.Logf("tracked closes before establishment: %d -> %d", before.ClosedBeforeEstablished, after.ClosedBeforeEstablished)
+			beforeCount, afterCount := *before.ClosedBeforeEstablished, *after.ClosedBeforeEstablished
+			if afterCount < beforeCount || afterCount-beforeCount < attempts {
+				t.Fatalf("expected at least %d tracked closes: before=%d after=%d", attempts, beforeCount, afterCount)
+			}
+			t.Logf("tracked closes before establishment: %d -> %d", beforeCount, afterCount)
 		})
 	}
 }
