@@ -205,13 +205,17 @@ Implemented:
   incident-only finding and baseline comparison on the local test host.
 - [x] IPv4/IPv6 connect-latency root integration tests included alongside
   retransmission tests in `make test-integration`.
+- [x] Record tracked sockets closed before establishment, with IPv4/IPv6
+  refused-connect integration coverage and optional-field compatibility.
+- [x] Analyze and compare closed-before-establishment counter deltas, with
+  missing-data and counter-reset handling.
 
 Remaining:
 
 - Expand the CO-RE eBPF collector with feature detection and graceful
   degradation beyond the initial host-wide tracepoint counter.
-- Track failed TCP connects, starting with tracked sockets closed before
-  establishment; immediate connect errors require additional coverage.
+- Extend failed-connect coverage to immediate errors without a close-state
+  transition; classify outcomes only when supporting evidence is available.
 - Extend deeper congestion attribution and per-flow socket attribution.
 - Correlate flow events without retaining payloads.
 - Add broader capture budgets, sampling and cardinality controls for future

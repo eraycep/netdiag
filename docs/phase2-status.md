@@ -11,6 +11,9 @@ evidence and reports visibility gaps instead of claiming exact root cause.
 - Host-wide eBPF `tcp_retransmit_skb` event counts.
 - Host-wide IPv4/IPv6 completed-connect latency histograms recorded by eBPF,
   with independent availability, conservative analysis and baseline comparison.
+- Tracked sockets closed before establishment: optional cumulative counter,
+  refused-connect integration coverage, delta analysis and baseline comparison.
+  Older captures retain unknown availability rather than implying zero closes.
 - Bounded IPv4 and IPv6 eBPF retransmit flow counters.
 - Recording-level eBPF feature visibility for enabled, disabled and unavailable
   signals.
@@ -80,8 +83,7 @@ evidence and reports visibility gaps instead of claiming exact root cause.
 
 ## Suggested next engineering direction
 
-The next TCP step is failed-connect tracking, starting with tracked sockets
-that close before reaching established state. Name this counter precisely:
-it will not yet account for every immediate connect error. Validate it against
-a closed local port before adding it to recordings and comparison. Deeper
-congestion attribution remains a separate follow-up.
+The tracked-close counter now has recording, analysis and comparison support.
+The next TCP step is covering immediate connect errors that do not produce a
+close-state transition, with explicit evidence before classifying outcomes.
+Deeper congestion attribution remains a separate follow-up.

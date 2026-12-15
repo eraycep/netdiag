@@ -108,7 +108,11 @@ appear when not collected (including older captures); a value of `0` means
 collection succeeded and observed zero tracked closes. It does not
 classify refusal, timeout or cancellation, and may miss immediate errors without
 a close transition, failed start-map insertions and LRU-evicted starts. The
-counter is recorded but is not yet included in analysis or comparison.
+analyzer reports "Tracked TCP connects closed before establishment" when the
+counter increases, with a possible-confidence warning and guidance to check
+refusal, handshake timeouts and cancellation. Comparison shows the first-to-last
+count increase; missing samples or resets produce `unavailable`, not zero.
+The finding describes observed outcomes, not a failure-rate threshold or cause.
 
 Disable eBPF explicitly when running unprivileged:
 
