@@ -233,6 +233,10 @@ type CollectorManifest struct {
 }
 
 type EBPFConnectStats struct {
+	// Cumulative negative tcp_v4_connect/tcp_v6_connect function returns.
+	// Not unique failed connections: nested calls and tracked closes can overlap.
+	// Nil means not collected, including older captures.
+	ImmediateErrors *uint64 `json:"immediate_errors,omitempty"`
 	// Cumulative tracked sockets closed before establishment. This excludes
 	// immediate errors without a close transition and starts lost to eviction.
 	// Nil means not collected (including captures written before this field).

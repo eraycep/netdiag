@@ -13,6 +13,12 @@ import (
 	"github.com/cilium/ebpf"
 )
 
+type tcpConnectConnectCallKey struct {
+	_       structs.HostLayout
+	PidTgid uint64
+	Probe   uint64
+}
+
 type tcpConnectConnectStart struct {
 	_  structs.HostLayout
 	Ts uint64
@@ -60,18 +66,22 @@ type tcpConnectSpecs struct {
 //
 // It can be passed ebpf.CollectionSpec.Assign.
 type tcpConnectProgramSpecs struct {
-	HandleSetState *ebpf.ProgramSpec `ebpf:"handle_set_state"`
-	TcpV4Connect   *ebpf.ProgramSpec `ebpf:"tcp_v4_connect"`
-	TcpV6Connect   *ebpf.ProgramSpec `ebpf:"tcp_v6_connect"`
+	HandleSetState     *ebpf.ProgramSpec `ebpf:"handle_set_state"`
+	TcpV4Connect       *ebpf.ProgramSpec `ebpf:"tcp_v4_connect"`
+	TcpV4ConnectReturn *ebpf.ProgramSpec `ebpf:"tcp_v4_connect_return"`
+	TcpV6Connect       *ebpf.ProgramSpec `ebpf:"tcp_v6_connect"`
+	TcpV6ConnectReturn *ebpf.ProgramSpec `ebpf:"tcp_v6_connect_return"`
 }
 
 // tcpConnectMapSpecs contains maps before they are loaded into the kernel.
 //
 // It can be passed ebpf.CollectionSpec.Assign.
 type tcpConnectMapSpecs struct {
-	TcpConnectFailed         *ebpf.MapSpec `ebpf:"tcp_connect_failed"`
-	TcpConnectLatencyBuckets *ebpf.MapSpec `ebpf:"tcp_connect_latency_buckets"`
-	TcpConnectStarts         *ebpf.MapSpec `ebpf:"tcp_connect_starts"`
+	TcpConnectCalls           *ebpf.MapSpec `ebpf:"tcp_connect_calls"`
+	TcpConnectFailed          *ebpf.MapSpec `ebpf:"tcp_connect_failed"`
+	TcpConnectFailedImmediate *ebpf.MapSpec `ebpf:"tcp_connect_failed_immediate"`
+	TcpConnectLatencyBuckets  *ebpf.MapSpec `ebpf:"tcp_connect_latency_buckets"`
+	TcpConnectStarts          *ebpf.MapSpec `ebpf:"tcp_connect_starts"`
 }
 
 // tcpConnectVariableSpecs contains global variables before they are loaded into the kernel.
@@ -101,14 +111,18 @@ func (o *tcpConnectObjects) Close() error {
 //
 // It can be passed to loadTcpConnectObjects or ebpf.CollectionSpec.LoadAndAssign.
 type tcpConnectMaps struct {
-	TcpConnectFailed         *ebpf.Map `ebpf:"tcp_connect_failed"`
-	TcpConnectLatencyBuckets *ebpf.Map `ebpf:"tcp_connect_latency_buckets"`
-	TcpConnectStarts         *ebpf.Map `ebpf:"tcp_connect_starts"`
+	TcpConnectCalls           *ebpf.Map `ebpf:"tcp_connect_calls"`
+	TcpConnectFailed          *ebpf.Map `ebpf:"tcp_connect_failed"`
+	TcpConnectFailedImmediate *ebpf.Map `ebpf:"tcp_connect_failed_immediate"`
+	TcpConnectLatencyBuckets  *ebpf.Map `ebpf:"tcp_connect_latency_buckets"`
+	TcpConnectStarts          *ebpf.Map `ebpf:"tcp_connect_starts"`
 }
 
 func (m *tcpConnectMaps) Close() error {
 	return _TcpConnectClose(
+		m.TcpConnectCalls,
 		m.TcpConnectFailed,
+		m.TcpConnectFailedImmediate,
 		m.TcpConnectLatencyBuckets,
 		m.TcpConnectStarts,
 	)
@@ -125,16 +139,20 @@ type tcpConnectVariables struct {
 //
 // It can be passed to loadTcpConnectObjects or ebpf.CollectionSpec.LoadAndAssign.
 type tcpConnectPrograms struct {
-	HandleSetState *ebpf.Program `ebpf:"handle_set_state"`
-	TcpV4Connect   *ebpf.Program `ebpf:"tcp_v4_connect"`
-	TcpV6Connect   *ebpf.Program `ebpf:"tcp_v6_connect"`
+	HandleSetState     *ebpf.Program `ebpf:"handle_set_state"`
+	TcpV4Connect       *ebpf.Program `ebpf:"tcp_v4_connect"`
+	TcpV4ConnectReturn *ebpf.Program `ebpf:"tcp_v4_connect_return"`
+	TcpV6Connect       *ebpf.Program `ebpf:"tcp_v6_connect"`
+	TcpV6ConnectReturn *ebpf.Program `ebpf:"tcp_v6_connect_return"`
 }
 
 func (p *tcpConnectPrograms) Close() error {
 	return _TcpConnectClose(
 		p.HandleSetState,
 		p.TcpV4Connect,
+		p.TcpV4ConnectReturn,
 		p.TcpV6Connect,
+		p.TcpV6ConnectReturn,
 	)
 }
 

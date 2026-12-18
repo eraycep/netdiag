@@ -114,6 +114,14 @@ refusal, handshake timeouts and cancellation. Comparison shows the first-to-last
 count increase; missing samples or resets produce `unavailable`, not zero.
 The finding describes observed outcomes, not a failure-rate threshold or cause.
 
+`samples[].ebpf.tcp_connect.immediate_errors` records cumulative negative returns
+from `tcp_v4_connect` and `tcp_v6_connect`. It is absent when not collected;
+an explicit zero means collection succeeded. This counts function returns,
+not unique failed connections: nested IPv4-mapped IPv6 calls can count twice,
+and an attempt can also increment `closed_before_established`. Do not sum these
+counters as a unique failure total. Immediate errors are recorded but not yet
+included in analysis or comparison.
+
 Disable eBPF explicitly when running unprivileged:
 
 ```sh

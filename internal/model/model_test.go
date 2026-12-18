@@ -73,6 +73,47 @@ func TestClosedBeforeEstablishedJSONAvailability(t *testing.T) {
 	}
 }
 
+func TestImmediateErrorsJSONAvailability(t *testing.T) {
+	for _, tt := range []struct {
+		raw     string
+		present bool
+		want    uint64
+	}{
+		{`{"latency_buckets":[1,0,0,0,0,0,0],"closed_before_established":5}`, false, 0},
+		{`{"immediate_errors":null}`, false, 0},
+		{`{"immediate_errors":0}`, true, 0},
+		{`{"immediate_errors":12}`, true, 12},
+		{`{"immediate_errors":1099511627776}`, true, 1 << 40},
+	} {
+		t.Run(tt.raw, func(t *testing.T) {
+			var stats EBPFConnectStats
+			if err := json.Unmarshal([]byte(tt.raw), &stats); err != nil {
+				t.Fatal(err)
+			}
+			if (stats.ImmediateErrors != nil) != tt.present {
+				t.Fatalf("wrong availability: %+v", stats)
+			}
+			if tt.present && *stats.ImmediateErrors != tt.want {
+				t.Fatalf("got %d, want %d", *stats.ImmediateErrors, tt.want)
+			}
+			data, err := json.Marshal(stats)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(data), `"immediate_errors"`) != tt.present {
+				t.Fatalf("wrong JSON availability: %s", data)
+			}
+			var got EBPFConnectStats
+			if err := json.Unmarshal(data, &got); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, stats) {
+				t.Fatalf("round trip mismatch: %s", data)
+			}
+		})
+	}
+}
+
 func TestCollectorManifestJSONOmitsEmptyFailureReason(t *testing.T) {
 	manifest := CollectorManifest{
 		CollectorName:   "proc_tcp",

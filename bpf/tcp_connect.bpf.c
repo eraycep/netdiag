@@ -3,6 +3,9 @@
 #include <bpf/bpf_core_read.h>
 #include <bpf/bpf_tracing.h>
 
+#define CONNECT_V4 0
+#define CONNECT_V6 1
+
 #define TCP_ESTABLISHED 1
 #define TCP_CLOSE 7
 #define IPPROTO_TCP 6
@@ -11,6 +14,11 @@ const volatile pid_t target_tgid = 0;
 
 struct connect_start {
     __u64 ts;
+};
+
+struct connect_call_key {
+    __u64 pid_tgid;
+    __u64 probe;
 };
 
 struct {
@@ -29,12 +37,26 @@ struct {
 
 struct {
     __uint(type, BPF_MAP_TYPE_ARRAY);
+    __uint(max_entries, 1);
+    __type(key, __u32);
+    __type(value, __u64);
+} tcp_connect_failed_immediate SEC(".maps");
+
+struct {
+    __uint(type, BPF_MAP_TYPE_LRU_HASH);
+    __uint(max_entries, 4096);
+    __type(key, struct connect_call_key);
+    __type(value, struct sock *);
+} tcp_connect_calls SEC(".maps");
+
+struct {
+    __uint(type, BPF_MAP_TYPE_ARRAY);
     __uint(max_entries, 7);
     __type(key, __u32);
     __type(value, __u64);
 } tcp_connect_latency_buckets SEC(".maps");
 
-static int trace_connect(struct sock *sk)
+static int trace_connect(struct sock *sk, __u64 probe)
 {
     u32 tgid = bpf_get_current_pid_tgid() >> 32;
     struct connect_start start = {};
@@ -42,21 +64,74 @@ static int trace_connect(struct sock *sk)
     if (target_tgid && tgid != target_tgid)
         return 0;
 
+    struct connect_call_key call = {
+        .pid_tgid = bpf_get_current_pid_tgid(),
+        .probe = probe,
+    };
+    bpf_map_update_elem(&tcp_connect_calls, &call, &sk, BPF_ANY);
+
     start.ts = bpf_ktime_get_ns();
     bpf_map_update_elem(&tcp_connect_starts, &sk, &start, 0);
+    return 0;
+}
+
+static __always_inline int trace_connect_return(int ret, __u64 probe)
+{
+    struct connect_call_key call = {
+        .pid_tgid = bpf_get_current_pid_tgid(),
+        .probe = probe,
+    };
+
+    struct sock **saved = bpf_map_lookup_elem(&tcp_connect_calls, &call);
+
+    if (saved) {
+        struct sock *sk = *saved;
+
+        if (ret < 0)
+            bpf_map_delete_elem(&tcp_connect_starts, &sk);
+
+        bpf_map_delete_elem(&tcp_connect_calls, &call);
+    }
+
+    u32 tgid = bpf_get_current_pid_tgid() >> 32;
+
+    if (target_tgid && target_tgid != tgid)
+        return 0;
+
+    if (ret >= 0)
+        return 0;
+
+    __u32 key = 0;
+    __u64 *count = bpf_map_lookup_elem(&tcp_connect_failed_immediate, &key);
+
+    if (count)
+        __sync_fetch_and_add(count, 1);
+
     return 0;
 }
 
 SEC("kprobe/tcp_v4_connect")
 int BPF_KPROBE(tcp_v4_connect, struct sock *sk)
 {
-    return trace_connect(sk);
+    return trace_connect(sk, CONNECT_V4);
 }
 
 SEC("kprobe/tcp_v6_connect")
 int BPF_KPROBE(tcp_v6_connect, struct sock *sk)
 {
-    return trace_connect(sk);
+    return trace_connect(sk, CONNECT_V6);
+}
+
+SEC("kretprobe/tcp_v4_connect")
+int BPF_KRETPROBE(tcp_v4_connect_return, int ret)
+{
+    return trace_connect_return(ret, CONNECT_V4);
+}
+
+SEC("kretprobe/tcp_v6_connect")
+int BPF_KRETPROBE(tcp_v6_connect_return, int ret)
+{
+    return trace_connect_return(ret, CONNECT_V6);
 }
 
 static __always_inline __u32 connect_latency_bucket(__u64 delta_us) 

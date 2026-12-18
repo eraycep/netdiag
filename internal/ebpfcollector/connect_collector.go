@@ -33,12 +33,26 @@ func NewConnectCollector() (*ConnectCollector, error) {
 	}
 	links = append(links, tcpV4Kprobe)
 
+	tcpV4Return, err := link.Kretprobe("tcp_v4_connect", objects.TcpV4ConnectReturn, nil)
+	if err != nil {
+		closeConnectResources(objects, links)
+		return nil, fmt.Errorf("attach tcp_v4_connect return probe: %w", err)
+	}
+	links = append(links, tcpV4Return)
+
 	tcpV6Kprobe, err := link.Kprobe("tcp_v6_connect", objects.TcpV6Connect, nil)
 	if err != nil {
 		closeConnectResources(objects, links)
 		return nil, fmt.Errorf("attach tcp_v6_connect kprobe: %w", err)
 	}
 	links = append(links, tcpV6Kprobe)
+
+	tcpV6Return, err := link.Kretprobe("tcp_v6_connect", objects.TcpV6ConnectReturn, nil)
+	if err != nil {
+		closeConnectResources(objects, links)
+		return nil, fmt.Errorf("attach tcp_v6_connect return probe: %w", err)
+	}
+	links = append(links, tcpV6Return)
 
 	setStateTracepoint, err := link.Tracepoint("sock", "inet_sock_set_state", objects.HandleSetState, nil)
 	if err != nil {
@@ -74,10 +88,10 @@ func (c *ConnectCollector) Sample() (model.EBPFConnectStats, error) {
 		return model.EBPFConnectStats{}, errors.New("eBPF connect collector is not initialized")
 	}
 
-	return readConnectStats(c.objects.TcpConnectLatencyBuckets, c.objects.TcpConnectFailed)
+	return readConnectStats(c.objects.TcpConnectLatencyBuckets, c.objects.TcpConnectFailed, c.objects.TcpConnectFailedImmediate)
 }
 
-func readConnectStats(bucketMap, failedMap connectLatencyBucketMap) (model.EBPFConnectStats, error) {
+func readConnectStats(bucketMap, failedMap, immediateMap connectLatencyBucketMap) (model.EBPFConnectStats, error) {
 	buckets, err := readConnectLatencyBuckets(bucketMap)
 	if err != nil {
 		return model.EBPFConnectStats{}, err
@@ -87,10 +101,15 @@ func readConnectStats(bucketMap, failedMap connectLatencyBucketMap) (model.EBPFC
 	if err := failedMap.Lookup(&key, &closed); err != nil {
 		return model.EBPFConnectStats{}, fmt.Errorf("read TCP connects closed before establishment: %w", err)
 	}
+	var immediate uint64
+	if err := immediateMap.Lookup(&key, &immediate); err != nil {
+		return model.EBPFConnectStats{}, fmt.Errorf("read TCP connect immediate errors: %w", err)
+	}
 
 	return model.EBPFConnectStats{
 		LatencyBuckets:          buckets,
 		ClosedBeforeEstablished: &closed,
+		ImmediateErrors:         &immediate,
 	}, nil
 }
 
