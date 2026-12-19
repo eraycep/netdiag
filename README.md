@@ -387,6 +387,12 @@ The connect-latency integration tests load the connect kprobes and state-change
 tracepoint, create IPv4/IPv6 loopback connections, and verify that latency
 buckets increase. `make test-integration` runs both test groups.
 
+The immediate-error integration test runs native IPv4/IPv6 connect syscalls in
+isolated network namespaces with loopback enabled and no external routes. It
+requires `ENETUNREACH`, verifies exactly 10 negative returns per family using a
+process-filtered collector, and checks invocation/start-map cleanup before
+closing each socket. It is also included in `make test-integration`.
+
 Requirements:
 
 - Linux

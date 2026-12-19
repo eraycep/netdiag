@@ -20,9 +20,26 @@ type connectLatencyBucketMap interface {
 }
 
 func NewConnectCollector() (*ConnectCollector, error) {
+	return newConnectCollector(0)
+}
+
+// A zero target observes the whole host. Tests use a process filter so unrelated
+// traffic cannot satisfy their assertions.
+func newConnectCollector(targetTGID int32) (*ConnectCollector, error) {
 	var objects tcpConnectObjects
 	var links []link.Link
-	if err := loadTcpConnectObjects(&objects, nil); err != nil {
+	spec, err := loadTcpConnect()
+	if err != nil {
+		return nil, fmt.Errorf("read tcp connect programs: %w", err)
+	}
+	target := spec.Variables["target_tgid"]
+	if target == nil {
+		return nil, errors.New("tcp connect process filter is missing from BPF object")
+	}
+	if err := target.Set(targetTGID); err != nil {
+		return nil, fmt.Errorf("configure tcp connect process filter: %w", err)
+	}
+	if err := spec.LoadAndAssign(&objects, nil); err != nil {
 		return nil, fmt.Errorf("load tcp connect programs: %w", err)
 	}
 
