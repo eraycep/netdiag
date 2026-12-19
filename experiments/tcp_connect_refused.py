@@ -14,7 +14,7 @@ import time
 FINDING = "Tracked TCP connects closed before establishment"
 
 
-def closed_delta(capture):
+def connect_counter_delta(capture, field):
     for feature in capture.get("ebpf_features", []):
         if feature["name"] == "tcp_connect_latency" and feature["status"] != "enabled":
             raise ValueError("connect collector unavailable: " + feature.get("reason", feature["status"]))
@@ -23,15 +23,19 @@ def closed_delta(capture):
         stats = sample.get("ebpf") or {}
         if any(f["name"] == "tcp_connect_latency" for f in stats.get("feature_errors", [])):
             raise ValueError("connect sampling failed")
-        count = (stats.get("tcp_connect") or {}).get("closed_before_established")
+        count = (stats.get("tcp_connect") or {}).get(field)
         if type(count) is not int or not 0 <= count < 2**64:
-            raise ValueError("closed-before-establishment counter missing or invalid")
+            raise ValueError(f"{field} counter missing or invalid")
         if counts and count < counts[-1]:
-            raise ValueError("closed-before-establishment counter reset")
+            raise ValueError(f"{field} counter reset")
         counts.append(count)
     if len(counts) < 2:
         raise ValueError("need at least two counter samples")
     return counts[-1] - counts[0]
+
+
+def closed_delta(capture):
+    return connect_counter_delta(capture, "closed_before_established")
 
 
 def validate(baseline, impaired, baseline_report, impaired_report, comparison, attempts):
@@ -48,9 +52,9 @@ def validate(baseline, impaired, baseline_report, impaired_report, comparison, a
         raise ValueError("comparison is missing the expected tracked-close delta")
 
 
-def run_capture(binary, output_dir, label, attempts, interval):
-    capture = output_dir / f"tcp-connect-refused-{label}.json"
-    report = output_dir / f"tcp-connect-refused-{label}.txt"
+def run_capture(binary, output_dir, label, attempts, interval, failure_mode="refused"):
+    capture = output_dir / f"tcp-connect-{failure_mode}-{label}.json"
+    report = output_dir / f"tcp-connect-{failure_mode}-{label}.txt"
     # Binding without listen reserves the impaired port while refusing connects.
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
         server.bind(("127.0.0.1", 0))
@@ -58,6 +62,9 @@ def run_capture(binary, output_dir, label, attempts, interval):
             server.listen(1)
             server.settimeout(2)
         address = server.getsockname()
+        if label == "impaired" and failure_mode == "immediate":
+            # Caller runs in a new namespace without routes to this test address.
+            address = ("198.51.100.1", 18080)
         print(f"recording {label}: {capture}", flush=True)
         recorder = subprocess.Popen([
             binary, "record", "--duration", f"{attempts * 2 + 15}s",
@@ -77,12 +84,14 @@ def run_capture(binary, output_dir, label, attempts, interval):
                 else:
                     try:
                         with socket.create_connection(address, timeout=2):
-                            raise RuntimeError("connection to non-listening socket succeeded")
+                            raise RuntimeError("connection to failing destination succeeded")
                     except OSError as error:
-                        if error.errno != errno.ECONNREFUSED:
+                        expected = errno.ENETUNREACH if failure_mode == "immediate" else errno.ECONNREFUSED
+                        if error.errno != expected:
                             raise
                 time.sleep(0.02)
-            print(f"{label}: {attempts} {'successful' if label == 'baseline' else 'refused'} connects", flush=True)
+            outcome = "successful" if label == "baseline" else ("unroutable" if failure_mode == "immediate" else "refused")
+            print(f"{label}: {attempts} {outcome} connects", flush=True)
             time.sleep(1)
         finally:
             if recorder.poll() is None:

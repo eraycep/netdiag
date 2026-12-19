@@ -209,13 +209,18 @@ Implemented:
   refused-connect integration coverage and optional-field compatibility.
 - [x] Analyze and compare closed-before-establishment counter deltas, with
   missing-data and counter-reset handling.
+- [x] Record immediate negative connect-function returns with native IPv4/IPv6
+  root integration coverage, temporary-map cleanup checks and optional fields.
+- [x] Analyze and compare immediate-error deltas separately from tracked closes.
+- [x] Add an isolated unroutable-connect experiment for the saved-capture path;
+  local end-to-end execution remains to be verified.
 
 Remaining:
 
 - Expand the CO-RE eBPF collector with feature detection and graceful
   degradation beyond the initial host-wide tracepoint counter.
-- Extend failed-connect coverage to immediate errors without a close-state
-  transition; classify outcomes only when supporting evidence is available.
+- Validate the immediate-error saved-capture experiment locally; classify
+  outcomes only when supporting evidence is available. Counters can overlap.
 - Extend deeper congestion attribution and per-flow socket attribution.
 - Correlate flow events without retaining payloads.
 - Add broader capture budgets, sampling and cardinality controls for future

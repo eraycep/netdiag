@@ -3,6 +3,7 @@
 /benchmarks/results/
 /connect-latency-*.txt
 /tcp-connect-refused-*.txt
+/tcp-connect-immediate-*.txt
 /cpu-contention-*.txt
 /process-sched-delay-*.txt
 /qdisc-drop-*.txt

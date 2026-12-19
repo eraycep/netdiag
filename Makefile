@@ -1,4 +1,4 @@
-.PHONY: build test test-integration experiment-loss experiment-cpu-contention experiment-qdisc-drop experiment-rx-queue experiment-rtt-delay experiment-connect-latency experiment-connect-refused experiment-process-sched-delay benchmark benchmark-ebpf benchmark-workload-impact fmt generate
+.PHONY: build test test-integration experiment-loss experiment-cpu-contention experiment-qdisc-drop experiment-rx-queue experiment-rtt-delay experiment-connect-latency experiment-connect-refused experiment-connect-immediate experiment-process-sched-delay benchmark benchmark-ebpf benchmark-workload-impact fmt generate
 
 build:
 	go build -buildvcs=false -o bin/netdiag ./cmd/netdiag
@@ -33,6 +33,9 @@ experiment-connect-latency: build
 
 experiment-connect-refused: build
 	sudo env NETDIAG_BIN="$(CURDIR)/bin/netdiag" bash experiments/tcp-connect-refused.sh "$(CURDIR)"
+
+experiment-connect-immediate: build
+	sudo env NETDIAG_BIN="$(CURDIR)/bin/netdiag" bash experiments/tcp-connect-immediate.sh "$(CURDIR)"
 
 experiment-process-sched-delay: build
 	NETDIAG_BIN="$(CURDIR)/bin/netdiag" WORKLOAD_BIN="$(CURDIR)/bin/netdiag-workload" bash experiments/process-sched-delay.sh "$(CURDIR)"

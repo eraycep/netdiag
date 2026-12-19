@@ -209,6 +209,13 @@ func compareKeyDeltas(baseline, incident model.Recording) []KeyDeltaChange {
 			IncidentDisplay: tcpConnectClosedDisplay(incident),
 		})
 	}
+	if hasTCPConnectImmediateEvidence(baseline) || hasTCPConnectImmediateEvidence(incident) {
+		changes = append(changes, KeyDeltaChange{
+			Name:            "TCP connect immediate errors",
+			BaselineDisplay: tcpConnectImmediateDisplay(baseline),
+			IncidentDisplay: tcpConnectImmediateDisplay(incident),
+		})
+	}
 	if baselineFeatureErrors != "none" || incidentFeatureErrors != "none" {
 		changes = append(changes, KeyDeltaChange{
 			Name:            "eBPF feature errors",

@@ -119,8 +119,9 @@ from `tcp_v4_connect` and `tcp_v6_connect`. It is absent when not collected;
 an explicit zero means collection succeeded. This counts function returns,
 not unique failed connections: nested IPv4-mapped IPv6 calls can count twice,
 and an attempt can also increment `closed_before_established`. Do not sum these
-counters as a unique failure total. Immediate errors are recorded but not yet
-included in analysis or comparison.
+counters as a unique failure total. Positive counter growth produces the finding
+"TCP connect functions returned immediate errors". Comparison shows negative
+function-return deltas, with missing samples and resets marked unavailable.
 
 Disable eBPF explicitly when running unprivileged:
 
@@ -494,6 +495,16 @@ It compares successful loopback connects against refused connects to a bound,
 non-listening port, saving captures, analysis and comparison reports. See
 [the refused-connect experiment](docs/experiments/tcp-connect-refused.md) for
 strict validation and host-wide visibility limits.
+
+Validate immediate TCP connect errors with:
+
+```sh
+make experiment-connect-immediate
+```
+
+It compares successful loopback connects against unroutable IPv4 connects in a
+temporary network namespace. See [the immediate-error experiment](docs/experiments/tcp-connect-immediate.md)
+for expected function-return deltas and validation options.
 
 ## Capture overhead benchmark
 

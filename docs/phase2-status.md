@@ -14,6 +14,9 @@ evidence and reports visibility gaps instead of claiming exact root cause.
 - Tracked sockets closed before establishment: optional cumulative counter,
   refused-connect integration coverage, delta analysis and baseline comparison.
   Older captures retain unknown availability rather than implying zero closes.
+- Immediate negative TCP connect-function returns: optional cumulative counter,
+  native IPv4/IPv6 root integration coverage, delta analysis and comparison.
+  This is separate from tracked closes; their counts can overlap.
 - Bounded IPv4 and IPv6 eBPF retransmit flow counters.
 - Recording-level eBPF feature visibility for enabled, disabled and unavailable
   signals.
@@ -84,6 +87,7 @@ evidence and reports visibility gaps instead of claiming exact root cause.
 ## Suggested next engineering direction
 
 The tracked-close counter now has recording, analysis and comparison support.
-The next TCP step is covering immediate connect errors that do not produce a
-close-state transition, with explicit evidence before classifying outcomes.
+The immediate-error probes have passed native IPv4/IPv6 root tests. The next
+step is running the new unroutable-connect experiment to validate saved captures,
+analysis and comparison end to end, before classifying specific error causes.
 Deeper congestion attribution remains a separate follow-up.

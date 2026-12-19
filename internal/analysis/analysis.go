@@ -95,6 +95,9 @@ func Analyze(r model.Recording) ([]Finding, error) {
 	if finding, ok := analyzeTCPConnectClosed(r, seconds); ok {
 		findings = append(findings, finding)
 	}
+	if finding, ok := analyzeTCPConnectImmediate(r, seconds); ok {
+		findings = append(findings, finding)
+	}
 	if finding, ok := analyzeProcessSchedstat(first, last); ok {
 		findings = append(findings, finding)
 	}
@@ -768,6 +771,11 @@ func detectCounterResets(samples []model.Sample, useElapsed bool) counterResetSt
 			record("eBPF TCP closed-before-establishment", currentClosed < previousClosed)
 		}
 		result.qdisc = result.qdisc || qdiscReset
+		previousImmediate, previousImmediateOK := connectImmediateCount(previous)
+		currentImmediate, currentImmediateOK := connectImmediateCount(current)
+		if previousImmediateOK && currentImmediateOK {
+			record("eBPF TCP immediate-error", currentImmediate < previousImmediate)
+		}
 		result.evidence = append(result.evidence, qdiscEvidence...)
 	}
 	return result
