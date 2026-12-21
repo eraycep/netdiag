@@ -1,0 +1,530 @@
+{
+  "version": 15,
+  "started_at": "2026-01-01T00:00:00.000Z",
+  "ended_at": "2026-01-01T00:00:11.555Z",
+  "host": {
+    "hostname": "demo",
+    "kernel": "redacted"
+  },
+  "collectors": [
+    {
+      "collector_name": "proc_tcp",
+      "status": "enabled",
+      "visibility_scope": "Network namespace TCP counters"
+    },
+    {
+      "collector_name": "ebpf_tcp_retransmit",
+      "status": "enabled",
+      "visibility_scope": "Host-wide TCP retransmission events"
+    },
+    {
+      "collector_name": "ebpf_tcp_connect",
+      "status": "enabled",
+      "visibility_scope": "Host-wide completed TCP connects"
+    }
+  ],
+  "ebpf_features": [
+    {
+      "name": "tcp_retransmit_events",
+      "status": "enabled",
+      "visibility_scope": "Host-wide TCP retransmission events"
+    },
+    {
+      "name": "tcp_connect_latency",
+      "status": "enabled",
+      "visibility_scope": "Host-wide completed TCP connects"
+    },
+    {
+      "name": "tcp_retransmit_ipv4_flows",
+      "status": "disabled",
+      "reason": "Flow details excluded from example"
+    },
+    {
+      "name": "tcp_retransmit_ipv6_flows",
+      "status": "disabled",
+      "reason": "Flow details excluded from example"
+    }
+  ],
+  "samples": [
+    {
+      "timestamp": "2026-01-01T00:00:00.000Z",
+      "elapsed_ns": 0,
+      "tcp": {
+        "in_segments": 0,
+        "out_segments": 0,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:00.507Z",
+      "elapsed_ns": 507000000,
+      "tcp": {
+        "in_segments": 60,
+        "out_segments": 91,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:01.056Z",
+      "elapsed_ns": 1056000000,
+      "tcp": {
+        "in_segments": 3256,
+        "out_segments": 3794,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            1181,
+            0,
+            0,
+            6,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:04.139Z",
+      "elapsed_ns": 4139000000,
+      "tcp": {
+        "in_segments": 24177,
+        "out_segments": 28130,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            22942,
+            1,
+            0,
+            13,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:04.441Z",
+      "elapsed_ns": 4441000000,
+      "tcp": {
+        "in_segments": 112521,
+        "out_segments": 128698,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            23629,
+            109,
+            102,
+            22,
+            2,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:04.600Z",
+      "elapsed_ns": 4600000000,
+      "tcp": {
+        "in_segments": 117261,
+        "out_segments": 133902,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            23629,
+            115,
+            241,
+            24,
+            3,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:05.171Z",
+      "elapsed_ns": 5171000000,
+      "tcp": {
+        "in_segments": 119899,
+        "out_segments": 136827,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            23629,
+            210,
+            764,
+            26,
+            3,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:05.588Z",
+      "elapsed_ns": 5588000000,
+      "tcp": {
+        "in_segments": 122622,
+        "out_segments": 139875,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            23629,
+            241,
+            1195,
+            26,
+            3,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:06.077Z",
+      "elapsed_ns": 6077000000,
+      "tcp": {
+        "in_segments": 125326,
+        "out_segments": 142896,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            23629,
+            307,
+            1647,
+            28,
+            3,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:06.730Z",
+      "elapsed_ns": 6730000000,
+      "tcp": {
+        "in_segments": 127749,
+        "out_segments": 145578,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            23629,
+            352,
+            2262,
+            37,
+            4,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:07.088Z",
+      "elapsed_ns": 7088000000,
+      "tcp": {
+        "in_segments": 130357,
+        "out_segments": 148525,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            23629,
+            372,
+            2614,
+            37,
+            4,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:07.772Z",
+      "elapsed_ns": 7772000000,
+      "tcp": {
+        "in_segments": 132929,
+        "out_segments": 151409,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            23629,
+            411,
+            3210,
+            61,
+            4,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:08.080Z",
+      "elapsed_ns": 8080000000,
+      "tcp": {
+        "in_segments": 135301,
+        "out_segments": 154085,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            23629,
+            451,
+            3525,
+            61,
+            4,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:08.648Z",
+      "elapsed_ns": 8648000000,
+      "tcp": {
+        "in_segments": 138126,
+        "out_segments": 157257,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            23629,
+            506,
+            4099,
+            61,
+            4,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:09.159Z",
+      "elapsed_ns": 9159000000,
+      "tcp": {
+        "in_segments": 140968,
+        "out_segments": 160480,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            23629,
+            613,
+            4581,
+            62,
+            4,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:09.998Z",
+      "elapsed_ns": 9998000000,
+      "tcp": {
+        "in_segments": 143637,
+        "out_segments": 163425,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            23629,
+            657,
+            5432,
+            63,
+            4,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:10.180Z",
+      "elapsed_ns": 10180000000,
+      "tcp": {
+        "in_segments": 146308,
+        "out_segments": 166413,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            23629,
+            669,
+            5607,
+            64,
+            4,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:10.628Z",
+      "elapsed_ns": 10628000000,
+      "tcp": {
+        "in_segments": 148759,
+        "out_segments": 169162,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            23629,
+            675,
+            6048,
+            64,
+            4,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:11.053Z",
+      "elapsed_ns": 11053000000,
+      "tcp": {
+        "in_segments": 150999,
+        "out_segments": 171680,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            23629,
+            689,
+            6348,
+            65,
+            4,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:11.555Z",
+      "elapsed_ns": 11555000000,
+      "tcp": {
+        "in_segments": 151006,
+        "out_segments": 171685,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0,
+        "tcp_connect": {
+          "latency_buckets": [
+            23629,
+            689,
+            6348,
+            65,
+            4,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  ]
+}

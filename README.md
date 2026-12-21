@@ -7,20 +7,44 @@ an incident.
 Findings include measured evidence, confidence and a next debugging step.
 They describe observations and correlations, not proven root cause.
 
-## Quick start
+## Try it without root
 
-Requires Linux, Go (see [go.mod](go.mod)) and `make`. eBPF collection requires
-root or suitable BPF/perf capabilities. Optional qdisc and TCP RTT collection use
-`tc` and `ss` from iproute2.
+Build on Linux with Go (see [go.mod](go.mod)) and Make. The
+[sanitized examples](examples/) come from controlled experiments. You can
+replay them offline without loading eBPF programs or changing network settings.
 
 ```sh
 make build
+./bin/netdiag compare examples/qdisc/baseline.json examples/qdisc/impaired.json
+./bin/netdiag analyze examples/connect/impaired.json
+```
 
+### Packet drops with clean interface counters
+
+The interface reported zero drops in both runs. The Linux queuing discipline
+(qdisc) recorded **882 drops** in the impaired run, and the TCP retransmission
+ratio rose from **0.02% to 37.94%**. The screenshot filters the comparison to
+those three counters.
+
+![Terminal comparison showing TCP retransmissions, qdisc drops and interface drops](docs/images/qdisc-compare.png)
+
+### Slow TCP connections
+
+In the baseline, none of 30,735 completed connections took 100 ms or longer.
+After adding delay with `tc netem`, **264 of 266** reached that threshold.
+The eBPF counters include all connections observed on the host.
+
+![Terminal analysis showing 99.2% of completed TCP connects took at least 100 ms and suggested checks](docs/images/connect-analyze.png)
+
+## Record your own capture
+
+eBPF collection requires root or suitable BPF/perf capabilities. Optional
+qdisc and TCP RTT collection use `tc` and `ss` from iproute2.
+
+```sh
 # Replace eth0 with your interface, or omit --interface.
 sudo ./bin/netdiag record --duration 30s --interface eth0 --output capture.json
-
-./bin/netdiag analyze capture.json
-./bin/netdiag compare baseline.json incident.json
+sudo ./bin/netdiag analyze capture.json
 ```
 
 For an unprivileged capture:

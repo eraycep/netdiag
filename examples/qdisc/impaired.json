@@ -1,0 +1,851 @@
+{
+  "version": 7,
+  "started_at": "2026-01-01T00:00:00.000Z",
+  "ended_at": "2026-01-01T00:00:18.999Z",
+  "host": {
+    "hostname": "demo",
+    "kernel": "redacted"
+  },
+  "interface": "veth0",
+  "collectors": [
+    {
+      "collector_name": "proc_tcp",
+      "status": "enabled",
+      "visibility_scope": "Network namespace TCP counters"
+    },
+    {
+      "collector_name": "ebpf_tcp_retransmit",
+      "status": "enabled",
+      "visibility_scope": "Host-wide TCP retransmission events"
+    },
+    {
+      "collector_name": "interface_stats",
+      "status": "enabled",
+      "visibility_scope": "Selected interface counters"
+    },
+    {
+      "collector_name": "tc_qdisc",
+      "status": "enabled",
+      "visibility_scope": "Selected interface qdisc counters"
+    }
+  ],
+  "ebpf_features": [
+    {
+      "name": "tcp_retransmit_events",
+      "status": "enabled",
+      "visibility_scope": "Host-wide TCP retransmission events"
+    },
+    {
+      "name": "tcp_retransmit_ipv4_flows",
+      "status": "disabled",
+      "reason": "Flow details excluded from example"
+    },
+    {
+      "name": "tcp_retransmit_ipv6_flows",
+      "status": "disabled",
+      "reason": "Flow details excluded from example"
+    }
+  ],
+  "samples": [
+    {
+      "timestamp": "2026-01-01T00:00:00.000Z",
+      "elapsed_ns": 0,
+      "tcp": {
+        "in_segments": 0,
+        "out_segments": 0,
+        "retransmits": 0,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 0
+      },
+      "interface": {
+        "rx_packets": 0,
+        "tx_packets": 0,
+        "rx_bytes": 0,
+        "tx_bytes": 0,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 0,
+            "packets": 0,
+            "drops": 0,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 0,
+            "backlog_packets": 0
+          }
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:00.999Z",
+      "elapsed_ns": 999000000,
+      "tcp": {
+        "in_segments": 15,
+        "out_segments": 21,
+        "retransmits": 42,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 42
+      },
+      "interface": {
+        "rx_packets": 0,
+        "tx_packets": 0,
+        "rx_bytes": 0,
+        "tx_bytes": 0,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 0,
+            "packets": 0,
+            "drops": 0,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 0,
+            "backlog_packets": 0
+          }
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:02.000Z",
+      "elapsed_ns": 2000000000,
+      "tcp": {
+        "in_segments": 75,
+        "out_segments": 107,
+        "retransmits": 90,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 91
+      },
+      "interface": {
+        "rx_packets": 40,
+        "tx_packets": 6,
+        "rx_bytes": 3295,
+        "tx_bytes": 3308,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 3308,
+            "packets": 6,
+            "drops": 48,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 1514,
+            "backlog_packets": 1
+          }
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:02.998Z",
+      "elapsed_ns": 2998000000,
+      "tcp": {
+        "in_segments": 135,
+        "out_segments": 222,
+        "retransmits": 99,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 130
+      },
+      "interface": {
+        "rx_packets": 80,
+        "tx_packets": 16,
+        "rx_bytes": 6175,
+        "tx_bytes": 18448,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 18448,
+            "packets": 16,
+            "drops": 95,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 1514,
+            "backlog_packets": 1
+          }
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:04.000Z",
+      "elapsed_ns": 4000000000,
+      "tcp": {
+        "in_segments": 204,
+        "out_segments": 358,
+        "retransmits": 148,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 180
+      },
+      "interface": {
+        "rx_packets": 122,
+        "tx_packets": 25,
+        "rx_bytes": 9183,
+        "tx_bytes": 32074,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 32074,
+            "packets": 25,
+            "drops": 143,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 0,
+            "backlog_packets": 0
+          }
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:04.999Z",
+      "elapsed_ns": 4999000000,
+      "tcp": {
+        "in_segments": 257,
+        "out_segments": 434,
+        "retransmits": 243,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 305
+      },
+      "interface": {
+        "rx_packets": 159,
+        "tx_packets": 31,
+        "rx_bytes": 12006,
+        "tx_bytes": 38270,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 38270,
+            "packets": 31,
+            "drops": 190,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 1514,
+            "backlog_packets": 1
+          }
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:06.000Z",
+      "elapsed_ns": 6000000000,
+      "tcp": {
+        "in_segments": 307,
+        "out_segments": 547,
+        "retransmits": 305,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 367
+      },
+      "interface": {
+        "rx_packets": 195,
+        "tx_packets": 37,
+        "rx_bytes": 14755,
+        "tx_bytes": 44466,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 44466,
+            "packets": 37,
+            "drops": 239,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 1514,
+            "backlog_packets": 1
+          }
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:07.000Z",
+      "elapsed_ns": 7000000000,
+      "tcp": {
+        "in_segments": 362,
+        "out_segments": 623,
+        "retransmits": 348,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 439
+      },
+      "interface": {
+        "rx_packets": 236,
+        "tx_packets": 47,
+        "rx_bytes": 17701,
+        "tx_bytes": 59606,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 59606,
+            "packets": 47,
+            "drops": 285,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 1514,
+            "backlog_packets": 1
+          }
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:08.000Z",
+      "elapsed_ns": 8000000000,
+      "tcp": {
+        "in_segments": 425,
+        "out_segments": 709,
+        "retransmits": 393,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 486
+      },
+      "interface": {
+        "rx_packets": 279,
+        "tx_packets": 57,
+        "rx_bytes": 20787,
+        "tx_bytes": 74746,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 74746,
+            "packets": 57,
+            "drops": 340,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 1514,
+            "backlog_packets": 1
+          }
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:08.999Z",
+      "elapsed_ns": 8999000000,
+      "tcp": {
+        "in_segments": 539,
+        "out_segments": 880,
+        "retransmits": 401,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 525
+      },
+      "interface": {
+        "rx_packets": 318,
+        "tx_packets": 64,
+        "rx_bytes": 23730,
+        "tx_bytes": 82456,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 82456,
+            "packets": 64,
+            "drops": 389,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 1514,
+            "backlog_packets": 1
+          }
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:09.999Z",
+      "elapsed_ns": 9999000000,
+      "tcp": {
+        "in_segments": 608,
+        "out_segments": 1024,
+        "retransmits": 418,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 544
+      },
+      "interface": {
+        "rx_packets": 359,
+        "tx_packets": 74,
+        "rx_bytes": 26676,
+        "tx_bytes": 97596,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 97596,
+            "packets": 74,
+            "drops": 443,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 1514,
+            "backlog_packets": 1
+          }
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:11.000Z",
+      "elapsed_ns": 11000000000,
+      "tcp": {
+        "in_segments": 674,
+        "out_segments": 1100,
+        "retransmits": 477,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 632
+      },
+      "interface": {
+        "rx_packets": 400,
+        "tx_packets": 82,
+        "rx_bytes": 29622,
+        "tx_bytes": 109708,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 109708,
+            "packets": 82,
+            "drops": 492,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 1514,
+            "backlog_packets": 1
+          }
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "elapsed_ns": 12000000000,
+      "tcp": {
+        "in_segments": 730,
+        "out_segments": 1174,
+        "retransmits": 527,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 685
+      },
+      "interface": {
+        "rx_packets": 442,
+        "tx_packets": 92,
+        "rx_bytes": 32642,
+        "tx_bytes": 124848,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 124848,
+            "packets": 92,
+            "drops": 542,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 1514,
+            "backlog_packets": 1
+          }
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:13.001Z",
+      "elapsed_ns": 13001000000,
+      "tcp": {
+        "in_segments": 781,
+        "out_segments": 1235,
+        "retransmits": 529,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 715
+      },
+      "interface": {
+        "rx_packets": 480,
+        "tx_packets": 99,
+        "rx_bytes": 35386,
+        "tx_bytes": 134006,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 134006,
+            "packets": 99,
+            "drops": 584,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 1502,
+            "backlog_packets": 1
+          }
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:14.000Z",
+      "elapsed_ns": 14000000000,
+      "tcp": {
+        "in_segments": 830,
+        "out_segments": 1311,
+        "retransmits": 530,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 718
+      },
+      "interface": {
+        "rx_packets": 516,
+        "tx_packets": 104,
+        "rx_bytes": 38264,
+        "tx_bytes": 135788,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 135788,
+            "packets": 104,
+            "drops": 632,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 1514,
+            "backlog_packets": 1
+          }
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:14.999Z",
+      "elapsed_ns": 14999000000,
+      "tcp": {
+        "in_segments": 883,
+        "out_segments": 1386,
+        "retransmits": 532,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 748
+      },
+      "interface": {
+        "rx_packets": 555,
+        "tx_packets": 114,
+        "rx_bytes": 41070,
+        "tx_bytes": 150928,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 150928,
+            "packets": 114,
+            "drops": 682,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 1514,
+            "backlog_packets": 1
+          }
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:15.999Z",
+      "elapsed_ns": 15999000000,
+      "tcp": {
+        "in_segments": 942,
+        "out_segments": 1459,
+        "retransmits": 534,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 754
+      },
+      "interface": {
+        "rx_packets": 599,
+        "tx_packets": 123,
+        "rx_bytes": 44222,
+        "tx_bytes": 164554,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 164554,
+            "packets": 123,
+            "drops": 736,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 1502,
+            "backlog_packets": 1
+          }
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:16.999Z",
+      "elapsed_ns": 16999000000,
+      "tcp": {
+        "in_segments": 1005,
+        "out_segments": 1601,
+        "retransmits": 537,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 786
+      },
+      "interface": {
+        "rx_packets": 638,
+        "tx_packets": 129,
+        "rx_bytes": 47286,
+        "tx_bytes": 167850,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 167850,
+            "packets": 129,
+            "drops": 785,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 1514,
+            "backlog_packets": 1
+          }
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:17.999Z",
+      "elapsed_ns": 17999000000,
+      "tcp": {
+        "in_segments": 1073,
+        "out_segments": 1745,
+        "retransmits": 591,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 841
+      },
+      "interface": {
+        "rx_packets": 677,
+        "tx_packets": 139,
+        "rx_bytes": 50092,
+        "tx_bytes": 182990,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 182990,
+            "packets": 139,
+            "drops": 834,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 1514,
+            "backlog_packets": 1
+          }
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:18.999Z",
+      "elapsed_ns": 18999000000,
+      "tcp": {
+        "in_segments": 1146,
+        "out_segments": 1829,
+        "retransmits": 694,
+        "in_errors": 0
+      },
+      "ebpf": {
+        "tcp_retransmit_events": 971
+      },
+      "interface": {
+        "rx_packets": 719,
+        "tx_packets": 148,
+        "rx_bytes": 53088,
+        "tx_bytes": 195176,
+        "rx_dropped": 0,
+        "tx_dropped": 0,
+        "rx_errors": 0,
+        "tx_errors": 0
+      },
+      "qdisc": {
+        "qdiscs": [
+          {
+            "interface": "veth0",
+            "kind": "netem",
+            "parent": "root",
+            "handle": "1",
+            "bytes": 195176,
+            "packets": 148,
+            "drops": 882,
+            "overlimits": 0,
+            "requeues": 0,
+            "backlog_bytes": 1514,
+            "backlog_packets": 1
+          }
+        ]
+      }
+    }
+  ]
+}

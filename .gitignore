@@ -1,5 +1,10 @@
 /bin/
 *.json
+# Only these reviewed example captures are public.
+!/examples/qdisc/baseline.json
+!/examples/qdisc/impaired.json
+!/examples/connect/baseline.json
+!/examples/connect/impaired.json
 /benchmarks/results/
 /connect-latency-*.txt
 /tcp-connect-refused-*.txt
