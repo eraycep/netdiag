@@ -102,3 +102,16 @@ kernel stages.
 
 For direction and current coverage, see the [roadmap](ROADMAP.md),
 [Phase 2 status](docs/phase2-status.md), and [discovery notes](docs/discovery/README.md).
+
+## License
+
+Copyright 2026 Eray Cepni.
+
+Netdiag is licensed under the [Apache License 2.0](LICENSE) unless a file
+specifies otherwise.
+
+- The two eBPF programs in `bpf/*.bpf.c` and their compiled `.o` files in
+  `internal/ebpfcollector/` are available under your choice of the
+  [MIT License](LICENSES/MIT.txt) or [GPL-2.0-only](LICENSES/GPL-2.0-only.txt).
+- [`bpf/tcp_connect.h`](bpf/tcp_connect.h) retains its existing
+  `LGPL-2.1 OR BSD-2-Clause` license declaration.

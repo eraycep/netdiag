@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: (MIT OR GPL-2.0-only) */
 #include "vmlinux.h"
 #include <bpf/bpf_helpers.h>
 #include <bpf/bpf_core_read.h>
@@ -192,3 +193,5 @@ int handle_set_state(struct trace_event_raw_inet_sock_set_state *ctx)
     bpf_map_delete_elem(&tcp_connect_starts, &sk);
     return 0;
 }
+
+char LICENSE[] SEC("license") = "Dual MIT/GPL";
