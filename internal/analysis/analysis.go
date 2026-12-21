@@ -19,19 +19,25 @@ type Finding struct {
 }
 
 func Analyze(r model.Recording) ([]Finding, error) {
+	findings, _, err := analyzeRecording(r)
+	return findings, err
+}
+
+func analyzeRecording(r model.Recording) ([]Finding, intervalMetrics, error) {
 	if r.Version < 1 || r.Version > model.FormatVersion {
-		return nil, fmt.Errorf("unsupported recording version %d", r.Version)
+		return nil, intervalMetrics{}, fmt.Errorf("unsupported recording version %d", r.Version)
 	}
 	if len(r.Samples) < 2 {
-		return nil, fmt.Errorf("recording needs at least two samples")
+		return nil, intervalMetrics{}, fmt.Errorf("recording needs at least two samples")
 	}
 	first, last := r.Samples[0], r.Samples[len(r.Samples)-1]
 	seconds, err := recordingDurationSeconds(r)
 	if err != nil {
-		return nil, err
+		return nil, intervalMetrics{}, err
 	}
 	var findings []Finding
-	resets := detectCounterResets(r.Samples, r.Version >= 3)
+	metrics := measureInterval(r)
+	resets := metrics.resets
 	if len(resets.evidence) > 0 {
 		findings = append(findings, Finding{
 			Severity:   "warning",
@@ -41,19 +47,15 @@ func Analyze(r model.Recording) ([]Finding, error) {
 			NextStep:   "Check for a host reboot, interface reset, or collector restart, then analyze each uninterrupted interval separately.",
 		})
 	}
-	out := delta(last.TCP.OutSegments, first.TCP.OutSegments)
-	retrans := delta(last.TCP.Retransmits, first.TCP.Retransmits)
-	if !resets.tcp && out > 0 {
+	if tcp := metrics.tcp; tcp != nil && tcp.outbound > 0 {
+		out, retrans := tcp.outbound, tcp.retransmits
 		ratio := float64(retrans) / float64(out)
 		if ratio >= 0.01 {
 			evidence := []string{fmt.Sprintf("%d retransmitted of %d outbound TCP segments (%.2f%%)", retrans, out, ratio*100)}
 			if !resets.ebpf && first.EBPF != nil && last.EBPF != nil {
-				events := delta(last.EBPF.TCPRetransmitEvents, first.EBPF.TCPRetransmitEvents)
-				feature, found := findEBPFFeature(r, model.EBPFFeatureTCPRetransmitEvents)
-				if !found || feature.Status == model.CollectorEnabled {
-					evidence = append(evidence, fmt.Sprintf("eBPF observed %d tcp_retransmit_skb tracepoint events", events))
+				if metrics.events != nil {
+					evidence = append(evidence, fmt.Sprintf("eBPF observed %d tcp_retransmit_skb tracepoint events", *metrics.events))
 				}
-
 				evidence = append(evidence, tcpRetransmitFlowEvidence(last.EBPF)...)
 				evidence = append(evidence, ebpfFeatureErrorEvidence(last.EBPF)...)
 			}
@@ -68,10 +70,9 @@ func Analyze(r model.Recording) ([]Finding, error) {
 			})
 		}
 	}
-	if !resets.iface && first.Interface != nil && last.Interface != nil {
-		drops := delta(last.Interface.RXDropped, first.Interface.RXDropped) + delta(last.Interface.TXDropped, first.Interface.TXDropped)
-		errors := delta(last.Interface.RXErrors, first.Interface.RXErrors) + delta(last.Interface.TXErrors, first.Interface.TXErrors)
-		if drops+errors > 0 {
+	if iface := metrics.iface; iface != nil {
+		drops, errors := iface.drops, iface.errors
+		if drops > 0 || errors > 0 {
 			findings = append(findings, Finding{
 				Severity: "warning", Confidence: "confirmed",
 				Summary:  "The selected interface recorded packet drops or errors",
@@ -80,13 +81,15 @@ func Analyze(r model.Recording) ([]Finding, error) {
 			})
 		}
 	}
-	if finding, ok := analyzeTCPSocketQueues(r.Samples); ok {
-		findings = append(findings, finding)
+	if queues := metrics.queues; queues != nil {
+		if finding, ok := analyzeTCPSocketQueues(queues.first, queues.rx); ok {
+			findings = append(findings, finding)
+		}
+		if finding, ok := analyzeTCPTransmitSocketQueues(queues.first, queues.tx); ok {
+			findings = append(findings, finding)
+		}
 	}
-	if finding, ok := analyzeTCPTransmitSocketQueues(r.Samples); ok {
-		findings = append(findings, finding)
-	}
-	if finding, ok := analyzeTCPInfoRTT(r.Samples); ok {
+	if finding, ok := analyzeTCPInfoRTT(metrics.rtt); ok {
 		findings = append(findings, finding)
 	}
 	if finding, ok := analyzeTCPConnectLatency(r); ok {
@@ -98,18 +101,14 @@ func Analyze(r model.Recording) ([]Finding, error) {
 	if finding, ok := analyzeTCPConnectImmediate(r, seconds); ok {
 		findings = append(findings, finding)
 	}
-	if finding, ok := analyzeProcessSchedstat(r.Samples); ok {
+	if finding, ok := analyzeProcessSchedstat(metrics.process); ok {
 		findings = append(findings, finding)
 	}
-	if !resets.qdisc {
-		if finding, ok := analyzeQdiscDrops(first, last); ok {
-			findings = append(findings, finding)
-		}
+	if finding, ok := analyzeQdiscDrops(metrics.qdiscs); ok {
+		findings = append(findings, finding)
 	}
-	if !resets.softirq {
-		if finding, ok := analyzeReceiveCPUConcentration(first, last); ok {
-			findings = append(findings, finding)
-		}
+	if finding, ok := analyzeReceiveCPUConcentration(metrics.receive, first, last); ok {
+		findings = append(findings, finding)
 	}
 	if len(findings) == 0 {
 		findings = append(findings, Finding{
@@ -119,7 +118,7 @@ func Analyze(r model.Recording) ([]Finding, error) {
 			NextStep: "Enable additional collectors or use workload-specific instrumentation before excluding kernel or application latency.",
 		})
 	}
-	return findings, nil
+	return findings, metrics, nil
 }
 
 func tcpRetransmitFlowEvidence(stats *model.EBPFStats) []string {
@@ -183,24 +182,23 @@ func ebpfFeatureErrorEvidence(stats *model.EBPFStats) []string {
 	return evidence
 }
 
-func analyzeTCPSocketQueues(samples []model.Sample) (Finding, bool) {
-	first, peak, ok := peakTCPSocketQueueSample(samples, "rx")
-	if !ok || peak.TCPSockets.RXQueue <= first.TCPSockets.RXQueue {
+func analyzeTCPSocketQueues(first, peak *model.TCPSocketStats) (Finding, bool) {
+	if peak.RXQueue <= first.RXQueue {
 		return Finding{}, false
 	}
-	rxGrowth := peak.TCPSockets.RXQueue - first.TCPSockets.RXQueue
-	if rxGrowth < minTCPSocketQueueGrowth || peak.TCPSockets.NonZeroRXSockets == 0 {
+	rxGrowth := peak.RXQueue - first.RXQueue
+	if rxGrowth < minTCPSocketQueueGrowth || peak.NonZeroRXSockets == 0 {
 		return Finding{}, false
 	}
 
 	evidence := []string{
 		fmt.Sprintf("TCP receive queues increased by %d bytes", rxGrowth),
-		fmt.Sprintf("%d sockets had non-zero receive queues at peak", peak.TCPSockets.NonZeroRXSockets),
+		fmt.Sprintf("%d sockets had non-zero receive queues at peak", peak.NonZeroRXSockets),
 	}
-	if peak.TCPSockets.MaxRXQueue > 0 {
-		evidence = append(evidence, fmt.Sprintf("largest observed receive queue was %d bytes", peak.TCPSockets.MaxRXQueue))
+	if peak.MaxRXQueue > 0 {
+		evidence = append(evidence, fmt.Sprintf("largest observed receive queue was %d bytes", peak.MaxRXQueue))
 	}
-	evidence = append(evidence, tcpSocketQueueEvidence(peak.TCPSockets, "rx")...)
+	evidence = append(evidence, tcpSocketQueueEvidence(*peak, "rx")...)
 
 	return Finding{
 		Severity:   "warning",
@@ -211,24 +209,23 @@ func analyzeTCPSocketQueues(samples []model.Sample) (Finding, bool) {
 	}, true
 }
 
-func analyzeTCPTransmitSocketQueues(samples []model.Sample) (Finding, bool) {
-	first, peak, ok := peakTCPSocketQueueSample(samples, "tx")
-	if !ok || peak.TCPSockets.TXQueue <= first.TCPSockets.TXQueue {
+func analyzeTCPTransmitSocketQueues(first, peak *model.TCPSocketStats) (Finding, bool) {
+	if peak.TXQueue <= first.TXQueue {
 		return Finding{}, false
 	}
-	txGrowth := peak.TCPSockets.TXQueue - first.TCPSockets.TXQueue
-	if txGrowth < minTCPSocketQueueGrowth || peak.TCPSockets.NonZeroTXSockets == 0 {
+	txGrowth := peak.TXQueue - first.TXQueue
+	if txGrowth < minTCPSocketQueueGrowth || peak.NonZeroTXSockets == 0 {
 		return Finding{}, false
 	}
 
 	evidence := []string{
 		fmt.Sprintf("TCP transmit queues increased by %d bytes", txGrowth),
-		fmt.Sprintf("%d sockets had non-zero transmit queues at peak", peak.TCPSockets.NonZeroTXSockets),
+		fmt.Sprintf("%d sockets had non-zero transmit queues at peak", peak.NonZeroTXSockets),
 	}
-	if peak.TCPSockets.MaxTXQueue > 0 {
-		evidence = append(evidence, fmt.Sprintf("largest observed transmit queue was %d bytes", peak.TCPSockets.MaxTXQueue))
+	if peak.MaxTXQueue > 0 {
+		evidence = append(evidence, fmt.Sprintf("largest observed transmit queue was %d bytes", peak.MaxTXQueue))
 	}
-	evidence = append(evidence, tcpSocketQueueEvidence(peak.TCPSockets, "tx")...)
+	evidence = append(evidence, tcpSocketQueueEvidence(*peak, "tx")...)
 
 	return Finding{
 		Severity:   "warning",
@@ -239,21 +236,8 @@ func analyzeTCPTransmitSocketQueues(samples []model.Sample) (Finding, bool) {
 	}, true
 }
 
-func analyzeTCPInfoRTT(samples []model.Sample) (Finding, bool) {
-	var top model.TCPInfoSocket
-	found := false
-	for _, sample := range samples {
-		if sample.TCPInfo == nil {
-			continue
-		}
-		for _, socket := range sample.TCPInfo.Sockets {
-			if !found || socket.RTTMillis > top.RTTMillis {
-				top = socket
-				found = true
-			}
-		}
-	}
-	if !found || top.RTTMillis < highTCPRTTMillis {
+func analyzeTCPInfoRTT(top *model.TCPInfoSocket) (Finding, bool) {
+	if top == nil || top.RTTMillis < highTCPRTTMillis {
 		return Finding{}, false
 	}
 
@@ -284,29 +268,6 @@ func analyzeTCPInfoRTT(samples []model.Sample) (Finding, bool) {
 		Evidence:   evidence,
 		NextStep:   "Check packet loss, congestion window, retransmissions, peer health, and whether the path is congested.",
 	}, true
-}
-
-func peakTCPSocketQueueSample(samples []model.Sample, queue string) (model.Sample, model.Sample, bool) {
-	if len(samples) == 0 {
-		return model.Sample{}, model.Sample{}, false
-	}
-	first := samples[0]
-	peak := samples[0]
-	for _, sample := range samples[1:] {
-		switch queue {
-		case "rx":
-			if sample.TCPSockets.RXQueue > peak.TCPSockets.RXQueue {
-				peak = sample
-			}
-		case "tx":
-			if sample.TCPSockets.TXQueue > peak.TCPSockets.TXQueue {
-				peak = sample
-			}
-		default:
-			return model.Sample{}, model.Sample{}, false
-		}
-	}
-	return first, peak, true
 }
 
 func tcpSocketQueueEvidence(stats model.TCPSocketStats, queue string) []string {
@@ -374,9 +335,8 @@ func processDelta(samples []model.Sample) (model.ProcessStats, bool) {
 	}, true
 }
 
-func analyzeProcessSchedstat(samples []model.Sample) (Finding, bool) {
-	stats, ok := processDelta(samples)
-	if !ok {
+func analyzeProcessSchedstat(stats *model.ProcessStats) (Finding, bool) {
+	if stats == nil {
 		return Finding{}, false
 	}
 	waitDelta := stats.RunqueueWaitNanos
@@ -416,20 +376,12 @@ func ebpfFeatureVisibilityEvidence(r model.Recording, name string) []string {
 	}
 }
 
-func analyzeQdiscDrops(first, last model.Sample) (Finding, bool) {
-	deltas, ok := qdiscDeltas(first.Qdisc, last.Qdisc)
-	if !ok {
-		return Finding{}, false
-	}
-
+func analyzeQdiscDrops(deltas []qdiscDelta) (Finding, bool) {
 	var evidence []string
-	var totalDrops, totalOverlimits uint64
 	var finalBacklogPackets uint64
 	for _, d := range deltas {
-		totalDrops += d.drops
-		totalOverlimits += d.overlimits
 		finalBacklogPackets += d.current.BacklogPackets
-		if d.drops+d.overlimits > 0 {
+		if d.drops > 0 || d.overlimits > 0 {
 			evidence = append(evidence, fmt.Sprintf(
 				"qdisc %s on %s recorded %d drops and %d overlimits",
 				d.current.Kind,
@@ -439,7 +391,7 @@ func analyzeQdiscDrops(first, last model.Sample) (Finding, bool) {
 			))
 		}
 	}
-	if totalDrops+totalOverlimits == 0 {
+	if len(evidence) == 0 {
 		return Finding{}, false
 	}
 	if finalBacklogPackets > 0 {
@@ -479,8 +431,10 @@ func qdiscDeltas(first, last model.QdiscStats) ([]qdiscDelta, bool) {
 
 	deltas := make([]qdiscDelta, 0, len(last.Qdiscs))
 	for _, current := range last.Qdiscs {
-		previous, ok := firstByKey[qdiscKey(current)]
-		if !ok {
+		key := qdiscKey(current)
+		previous, ok := firstByKey[key]
+		delete(firstByKey, key)
+		if !ok || qdiscCounterDecreased(previous, current) {
 			return nil, false
 		}
 		deltas = append(deltas, qdiscDelta{
@@ -509,30 +463,11 @@ func nanosToMillis(nanos uint64) float64 {
 	return float64(nanos) / float64(time.Millisecond)
 }
 
-func analyzeReceiveCPUConcentration(first, last model.Sample) (Finding, bool) {
-	softirqDeltas, totalNetRX, ok := softIRQNetRXDeltas(first.SoftIRQ, last.SoftIRQ)
-	if !ok || totalNetRX < minNetRXSoftIRQDelta {
+func analyzeReceiveCPUConcentration(rx *receiveCPU, first, last model.Sample) (Finding, bool) {
+	if rx == nil || rx.total < minNetRXSoftIRQDelta || rx.share < receiveConcentrationThreshold || rx.busy.total == 0 {
 		return Finding{}, false
 	}
-
-	cpuDeltas, ok := cpuBusyDeltas(first.CPU, last.CPU)
-	if !ok {
-		return Finding{}, false
-	}
-
-	topCPU, topNetRX, ok := largestCPUDelta(softirqDeltas)
-	if !ok {
-		return Finding{}, false
-	}
-	share := float64(topNetRX) / float64(totalNetRX)
-	if share < receiveConcentrationThreshold {
-		return Finding{}, false
-	}
-
-	busy, ok := cpuDeltas[topCPU]
-	if !ok || busy.total == 0 {
-		return Finding{}, false
-	}
+	topCPU, share, busy := rx.cpu, rx.share, rx.busy
 	busyRatio := float64(busy.busy) / float64(busy.total)
 	if busyRatio < cpuBusyThreshold {
 		return Finding{}, false
@@ -574,6 +509,7 @@ func softIRQNetRXDeltas(first, last model.SoftIRQStats) (map[int]uint64, uint64,
 	var total uint64
 	for _, current := range last.CPUs {
 		previous, ok := firstByCPU[current.CPU]
+		delete(firstByCPU, current.CPU)
 		if !ok || current.NetRX < previous.NetRX {
 			return nil, 0, false
 		}
@@ -607,11 +543,12 @@ func cpuBusyDeltas(first, last model.CPUStats) (map[int]cpuBusyDelta, bool) {
 	deltas := make(map[int]cpuBusyDelta, len(last.CPUs))
 	for _, current := range last.CPUs {
 		previous, ok := firstByCPU[current.CPU]
+		delete(firstByCPU, current.CPU)
 		if !ok {
 			return nil, false
 		}
 		total, idle, iowait, ok := cpuTimeDeltas(previous, current)
-		if !ok || total == 0 || total < idle+iowait {
+		if !ok || total < idle+iowait {
 			return nil, false
 		}
 		deltas[current.CPU] = cpuBusyDelta{
@@ -657,7 +594,7 @@ func largestCPUDelta(deltas map[int]uint64) (int, uint64, bool) {
 	var topDelta uint64
 	var found bool
 	for cpu, d := range deltas {
-		if !found || d > topDelta {
+		if !found || d > topDelta || (d == topDelta && cpu < topCPU) {
 			topCPU = cpu
 			topDelta = d
 			found = true
@@ -749,12 +686,14 @@ func detectCounterResets(samples []model.Sample, useElapsed bool) counterResetSt
 			}
 		}
 
-		tcpReset := decreased(current.TCP.InSegments, previous.TCP.InSegments) ||
-			decreased(current.TCP.OutSegments, previous.TCP.OutSegments) ||
-			decreased(current.TCP.Retransmits, previous.TCP.Retransmits) ||
-			decreased(current.TCP.InErrors, previous.TCP.InErrors)
-		result.tcp = result.tcp || tcpReset
-		record("TCP", tcpReset)
+		if previous.TCP != nil && current.TCP != nil {
+			tcpReset := decreased(current.TCP.InSegments, previous.TCP.InSegments) ||
+				decreased(current.TCP.OutSegments, previous.TCP.OutSegments) ||
+				decreased(current.TCP.Retransmits, previous.TCP.Retransmits) ||
+				decreased(current.TCP.InErrors, previous.TCP.InErrors)
+			result.tcp = result.tcp || tcpReset
+			record("TCP", tcpReset)
+		}
 
 		softirqReset, softirqEvidence := softIRQCounterResetEvidence(previous.SoftIRQ, current.SoftIRQ, start, end)
 		result.softirq = result.softirq || softirqReset
@@ -777,7 +716,7 @@ func detectCounterResets(samples []model.Sample, useElapsed bool) counterResetSt
 			record("interface", interfaceReset)
 		}
 
-		if previous.EBPF != nil && current.EBPF != nil {
+		if retransmitEventsAvailable(previous.EBPF) && retransmitEventsAvailable(current.EBPF) {
 			ebpfReset := decreased(current.EBPF.TCPRetransmitEvents, previous.EBPF.TCPRetransmitEvents)
 			result.ebpf = result.ebpf || ebpfReset
 			record("eBPF TCP retransmit", ebpfReset)

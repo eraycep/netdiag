@@ -36,7 +36,7 @@ func (c Collector) Sample(iface string, maxTCPSocketQueues int) (model.Sample, e
 	if err != nil {
 		return model.Sample{}, err
 	}
-	s := model.Sample{TCP: tcp, TCPSockets: tcpSockets, SoftIRQ: softirq, CPU: cpu}
+	s := model.Sample{TCP: &tcp, TCPSockets: &tcpSockets, SoftIRQ: softirq, CPU: cpu}
 	if iface != "" {
 		stats, err := c.readInterface(iface)
 		if err != nil {

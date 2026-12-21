@@ -11,8 +11,8 @@ import (
 func TestAnalyzeRetransmissions(t *testing.T) {
 	now := time.Now()
 	r := model.Recording{Version: model.FormatVersion, Samples: []model.Sample{
-		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: model.TCPStats{OutSegments: 1000, Retransmits: 10}, EBPF: &model.EBPFStats{TCPRetransmitEvents: 5}},
-		{Timestamp: now.Add(time.Second), ElapsedNanos: int64(2 * time.Second), TCP: model.TCPStats{OutSegments: 2000, Retransmits: 40}, EBPF: &model.EBPFStats{TCPRetransmitEvents: 35}},
+		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: &model.TCPStats{OutSegments: 1000, Retransmits: 10}, EBPF: &model.EBPFStats{TCPRetransmitEvents: 5}},
+		{Timestamp: now.Add(time.Second), ElapsedNanos: int64(2 * time.Second), TCP: &model.TCPStats{OutSegments: 2000, Retransmits: 40}, EBPF: &model.EBPFStats{TCPRetransmitEvents: 35}},
 	}}
 	findings, err := Analyze(r)
 	if err != nil {
@@ -76,8 +76,8 @@ func TestAnalyzeRetransmissionsReportsUnavailableEBPFFeatures(t *testing.T) {
 			},
 		},
 		Samples: []model.Sample{
-			{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: model.TCPStats{OutSegments: 1000, Retransmits: 10}},
-			{Timestamp: now.Add(time.Second), ElapsedNanos: int64(2 * time.Second), TCP: model.TCPStats{OutSegments: 2000, Retransmits: 40}},
+			{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: &model.TCPStats{OutSegments: 1000, Retransmits: 10}},
+			{Timestamp: now.Add(time.Second), ElapsedNanos: int64(2 * time.Second), TCP: &model.TCPStats{OutSegments: 2000, Retransmits: 40}},
 		},
 	}
 
@@ -117,8 +117,8 @@ func TestAnalyzeRetransmissionsReportsDisabledEBPFFeatures(t *testing.T) {
 			},
 		},
 		Samples: []model.Sample{
-			{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: model.TCPStats{OutSegments: 1000, Retransmits: 10}},
-			{Timestamp: now.Add(time.Second), ElapsedNanos: int64(2 * time.Second), TCP: model.TCPStats{OutSegments: 2000, Retransmits: 40}},
+			{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: &model.TCPStats{OutSegments: 1000, Retransmits: 10}},
+			{Timestamp: now.Add(time.Second), ElapsedNanos: int64(2 * time.Second), TCP: &model.TCPStats{OutSegments: 2000, Retransmits: 40}},
 		},
 	}
 
@@ -141,11 +141,11 @@ func TestAnalyzeRetransmissionsReportsDisabledEBPFFeatures(t *testing.T) {
 func TestAnalyzeRetransmissionsIncludesTopEBPFFlows(t *testing.T) {
 	now := time.Now()
 	r := model.Recording{Version: model.FormatVersion, Samples: []model.Sample{
-		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: model.TCPStats{OutSegments: 1000, Retransmits: 10}, EBPF: &model.EBPFStats{TCPRetransmitEvents: 5}},
+		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: &model.TCPStats{OutSegments: 1000, Retransmits: 10}, EBPF: &model.EBPFStats{TCPRetransmitEvents: 5}},
 		{
 			Timestamp:    now.Add(time.Second),
 			ElapsedNanos: int64(2 * time.Second),
-			TCP:          model.TCPStats{OutSegments: 2000, Retransmits: 40},
+			TCP:          &model.TCPStats{OutSegments: 2000, Retransmits: 40},
 			EBPF: &model.EBPFStats{
 				TCPRetransmitEvents: 35,
 				TCPRetransmitFlows: []model.TCPRetransmitFlow{
@@ -175,11 +175,11 @@ func TestAnalyzeRetransmissionsIncludesTopEBPFFlows(t *testing.T) {
 func TestAnalyzeRetransmissionsIncludesTopIPv6EBPFFlow(t *testing.T) {
 	now := time.Now()
 	r := model.Recording{Version: model.FormatVersion, Samples: []model.Sample{
-		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: model.TCPStats{OutSegments: 1000, Retransmits: 10}, EBPF: &model.EBPFStats{TCPRetransmitEvents: 5}},
+		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: &model.TCPStats{OutSegments: 1000, Retransmits: 10}, EBPF: &model.EBPFStats{TCPRetransmitEvents: 5}},
 		{
 			Timestamp:    now.Add(time.Second),
 			ElapsedNanos: int64(2 * time.Second),
-			TCP:          model.TCPStats{OutSegments: 2000, Retransmits: 40},
+			TCP:          &model.TCPStats{OutSegments: 2000, Retransmits: 40},
 			EBPF: &model.EBPFStats{
 				TCPRetransmitEvents: 35,
 				TCPRetransmitFlows: []model.TCPRetransmitFlow{
@@ -204,11 +204,11 @@ func TestAnalyzeRetransmissionsIncludesTopIPv6EBPFFlow(t *testing.T) {
 func TestAnalyzeRetransmissionsIncludesFlowTruncationEvidence(t *testing.T) {
 	now := time.Now()
 	r := model.Recording{Version: model.FormatVersion, Samples: []model.Sample{
-		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: model.TCPStats{OutSegments: 1000, Retransmits: 10}, EBPF: &model.EBPFStats{TCPRetransmitEvents: 5}},
+		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: &model.TCPStats{OutSegments: 1000, Retransmits: 10}, EBPF: &model.EBPFStats{TCPRetransmitEvents: 5}},
 		{
 			Timestamp:    now.Add(time.Second),
 			ElapsedNanos: int64(2 * time.Second),
-			TCP:          model.TCPStats{OutSegments: 2000, Retransmits: 40},
+			TCP:          &model.TCPStats{OutSegments: 2000, Retransmits: 40},
 			EBPF: &model.EBPFStats{
 				TCPRetransmitEvents: 35,
 				TCPRetransmitFlows: []model.TCPRetransmitFlow{
@@ -235,11 +235,11 @@ func TestAnalyzeRetransmissionsIncludesFlowTruncationEvidence(t *testing.T) {
 func TestAnalyzeRetransmissionsIncludesFlowOmissionReason(t *testing.T) {
 	now := time.Now()
 	r := model.Recording{Version: model.FormatVersion, Samples: []model.Sample{
-		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: model.TCPStats{OutSegments: 1000, Retransmits: 10}, EBPF: &model.EBPFStats{TCPRetransmitEvents: 5}},
+		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: &model.TCPStats{OutSegments: 1000, Retransmits: 10}, EBPF: &model.EBPFStats{TCPRetransmitEvents: 5}},
 		{
 			Timestamp:    now.Add(time.Second),
 			ElapsedNanos: int64(2 * time.Second),
-			TCP:          model.TCPStats{OutSegments: 2000, Retransmits: 40},
+			TCP:          &model.TCPStats{OutSegments: 2000, Retransmits: 40},
 			EBPF: &model.EBPFStats{
 				TCPRetransmitEvents:             35,
 				TCPRetransmitFlowCount:          12,
@@ -267,11 +267,11 @@ func TestAnalyzeRetransmissionsIncludesFlowOmissionReason(t *testing.T) {
 func TestAnalyzeRetransmissionsIncludesEBPFFeatureErrors(t *testing.T) {
 	now := time.Now()
 	r := model.Recording{Version: model.FormatVersion, Samples: []model.Sample{
-		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: model.TCPStats{OutSegments: 1000, Retransmits: 10}, EBPF: &model.EBPFStats{TCPRetransmitEvents: 5}},
+		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: &model.TCPStats{OutSegments: 1000, Retransmits: 10}, EBPF: &model.EBPFStats{TCPRetransmitEvents: 5}},
 		{
 			Timestamp:    now.Add(time.Second),
 			ElapsedNanos: int64(2 * time.Second),
-			TCP:          model.TCPStats{OutSegments: 2000, Retransmits: 40},
+			TCP:          &model.TCPStats{OutSegments: 2000, Retransmits: 40},
 			EBPF: &model.EBPFStats{
 				TCPRetransmitEvents: 35,
 				FeatureErrors: []model.EBPFFeatureError{
@@ -298,12 +298,12 @@ func TestAnalyzeReportsTCPSocketReceiveQueueGrowth(t *testing.T) {
 		{
 			Timestamp:    now,
 			ElapsedNanos: int64(time.Second),
-			TCPSockets:   model.TCPSocketStats{RXQueue: 1024},
+			TCPSockets:   &model.TCPSocketStats{RXQueue: 1024},
 		},
 		{
 			Timestamp:    now.Add(time.Second),
 			ElapsedNanos: int64(2 * time.Second),
-			TCPSockets: model.TCPSocketStats{
+			TCPSockets: &model.TCPSocketStats{
 				RXQueue:          1024 + 70*1024,
 				MaxRXQueue:       48 * 1024,
 				NonZeroRXSockets: 2,
@@ -352,11 +352,11 @@ func TestAnalyzeReportsTCPSocketReceiveQueueGrowth(t *testing.T) {
 func TestAnalyzeReportsTransientTCPSocketReceiveQueueGrowth(t *testing.T) {
 	now := time.Now()
 	r := model.Recording{Version: model.FormatVersion, Samples: []model.Sample{
-		{Timestamp: now, ElapsedNanos: int64(time.Second)},
+		{Timestamp: now, ElapsedNanos: int64(time.Second), TCPSockets: &model.TCPSocketStats{}},
 		{
 			Timestamp:    now.Add(time.Second),
 			ElapsedNanos: int64(2 * time.Second),
-			TCPSockets: model.TCPSocketStats{
+			TCPSockets: &model.TCPSocketStats{
 				RXQueue:          128 * 1024,
 				MaxRXQueue:       128 * 1024,
 				NonZeroRXSockets: 1,
@@ -366,7 +366,7 @@ func TestAnalyzeReportsTransientTCPSocketReceiveQueueGrowth(t *testing.T) {
 				SocketQueueCount: 1,
 			},
 		},
-		{Timestamp: now.Add(2 * time.Second), ElapsedNanos: int64(3 * time.Second)},
+		{Timestamp: now.Add(2 * time.Second), ElapsedNanos: int64(3 * time.Second), TCPSockets: &model.TCPSocketStats{}},
 	}}
 
 	findings, err := Analyze(r)
@@ -404,12 +404,12 @@ func TestAnalyzeReportsTCPSocketTransmitQueueGrowth(t *testing.T) {
 		{
 			Timestamp:    now,
 			ElapsedNanos: int64(time.Second),
-			TCPSockets:   model.TCPSocketStats{TXQueue: 2048},
+			TCPSockets:   &model.TCPSocketStats{TXQueue: 2048},
 		},
 		{
 			Timestamp:    now.Add(time.Second),
 			ElapsedNanos: int64(2 * time.Second),
-			TCPSockets: model.TCPSocketStats{
+			TCPSockets: &model.TCPSocketStats{
 				TXQueue:          2048 + 80*1024,
 				MaxTXQueue:       64 * 1024,
 				NonZeroTXSockets: 1,
@@ -624,7 +624,7 @@ func TestAnalyzeReportsCounterResets(t *testing.T) {
 		{
 			Timestamp:    now,
 			ElapsedNanos: int64(time.Second),
-			TCP:          model.TCPStats{InSegments: 100, OutSegments: 100, Retransmits: 10, InErrors: 2},
+			TCP:          &model.TCPStats{InSegments: 100, OutSegments: 100, Retransmits: 10, InErrors: 2},
 			SoftIRQ:      model.SoftIRQStats{NetRX: 100, NetTX: 100},
 			Interface:    &model.InterfaceStats{RXPackets: 100, TXPackets: 100},
 			EBPF:         &model.EBPFStats{TCPRetransmitEvents: 10},
@@ -632,7 +632,7 @@ func TestAnalyzeReportsCounterResets(t *testing.T) {
 		{
 			Timestamp:    now.Add(time.Second),
 			ElapsedNanos: int64(2 * time.Second),
-			TCP:          model.TCPStats{InSegments: 1, OutSegments: 1, Retransmits: 1, InErrors: 0},
+			TCP:          &model.TCPStats{InSegments: 1, OutSegments: 1, Retransmits: 1, InErrors: 0},
 			SoftIRQ:      model.SoftIRQStats{NetRX: 1, NetTX: 1},
 			Interface:    &model.InterfaceStats{RXPackets: 1, TXPackets: 1},
 			EBPF:         &model.EBPFStats{TCPRetransmitEvents: 1},
@@ -660,9 +660,9 @@ func TestAnalyzeReportsCounterResets(t *testing.T) {
 func TestAnalyzeDetectsResetBetweenIntermediateSamples(t *testing.T) {
 	now := time.Now()
 	r := model.Recording{Version: model.FormatVersion, Samples: []model.Sample{
-		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: model.TCPStats{OutSegments: 100}},
-		{Timestamp: now.Add(time.Second), ElapsedNanos: int64(2 * time.Second), TCP: model.TCPStats{OutSegments: 10}},
-		{Timestamp: now.Add(2 * time.Second), ElapsedNanos: int64(3 * time.Second), TCP: model.TCPStats{OutSegments: 200}},
+		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: &model.TCPStats{OutSegments: 100}},
+		{Timestamp: now.Add(time.Second), ElapsedNanos: int64(2 * time.Second), TCP: &model.TCPStats{OutSegments: 10}},
+		{Timestamp: now.Add(2 * time.Second), ElapsedNanos: int64(3 * time.Second), TCP: &model.TCPStats{OutSegments: 200}},
 	}}
 
 	findings, err := Analyze(r)
@@ -1108,7 +1108,7 @@ func tcpSocketQueueRecording(firstRXQueue, lastRXQueue, lastNonZeroRXSockets, fi
 		{
 			Timestamp:    now,
 			ElapsedNanos: int64(time.Second),
-			TCPSockets: model.TCPSocketStats{
+			TCPSockets: &model.TCPSocketStats{
 				RXQueue: firstRXQueue,
 				TXQueue: firstTXQueue,
 			},
@@ -1116,7 +1116,7 @@ func tcpSocketQueueRecording(firstRXQueue, lastRXQueue, lastNonZeroRXSockets, fi
 		{
 			Timestamp:    now.Add(time.Second),
 			ElapsedNanos: int64(2 * time.Second),
-			TCPSockets: model.TCPSocketStats{
+			TCPSockets: &model.TCPSocketStats{
 				RXQueue:          lastRXQueue,
 				NonZeroRXSockets: lastNonZeroRXSockets,
 				TXQueue:          lastTXQueue,
@@ -1191,13 +1191,13 @@ func retransmissionRecordingWithFeatures(features []model.EBPFFeatureStatus) mod
 			{
 				Timestamp:    now,
 				ElapsedNanos: int64(time.Second),
-				TCP:          model.TCPStats{OutSegments: 1000, Retransmits: 10},
+				TCP:          &model.TCPStats{OutSegments: 1000, Retransmits: 10},
 				EBPF:         &model.EBPFStats{TCPRetransmitEvents: 5},
 			},
 			{
 				Timestamp:    now.Add(time.Second),
 				ElapsedNanos: int64(2 * time.Second),
-				TCP:          model.TCPStats{OutSegments: 2000, Retransmits: 40},
+				TCP:          &model.TCPStats{OutSegments: 2000, Retransmits: 40},
 				EBPF:         &model.EBPFStats{TCPRetransmitEvents: 35},
 			},
 		},

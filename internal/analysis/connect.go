@@ -95,6 +95,9 @@ func tcpConnectDisplay(r model.Recording) string {
 	if s.problem != "" {
 		return s.problem
 	}
+	if s.completed == 0 {
+		return "0 completed (slow proportion unavailable)"
+	}
 	return fmt.Sprintf("%d completed, %d >=100ms (%.1f%%)", s.completed, s.slow, s.slowPercent())
 }
 

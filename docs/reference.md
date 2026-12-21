@@ -32,6 +32,7 @@ connects completed during the capture and at least 10% took 100 ms or longer.
 These are initial diagnostic thresholds, not an application SLO. Analysis and
 comparison use first-to-last bucket deltas, excluding pre-capture completions.
 Comparison shows completed counts and the proportion taking at least 100 ms.
+With zero completions the count is zero and the proportion is unavailable.
 Missing/invalid samples and counter resets make the interval unavailable for
 connect analysis. Histogram buckets do not provide exact percentiles, DNS time,
 or HTTP request latency, and exclude failed/incomplete connections.
@@ -220,15 +221,25 @@ Each finding includes:
 
 `netdiag compare` groups findings into incident-only, shared and baseline-only
 sets, reports collector visibility differences, and prints key counter delta
-changes such as TCP retransmits and qdisc drops. TCP retransmit deltas include
-outbound segment denominators and percentages so raw retransmit counts are not
-misread without traffic volume, and TCP socket queue deltas show the final
-aggregate queue sizes, non-empty socket counts, and top bounded socket queue
-tuples when available. Captures recorded with `--pid` also include
+changes such as TCP retransmits and qdisc drops.
+
+A measured zero means the collector observed no increase. Missing counter
+samples, disabled or unavailable collectors, counter resets, and changes to
+the set of qdiscs make the affected interval deltas `unavailable`. Other
+signals remain usable. With zero outbound TCP segments, comparison shows
+the retransmit count and marks the percentage unavailable.
+
+TCP receive and transmit queue sizes and non-empty socket counts come from
+the respective peak samples. The top socket list comes from the sample with
+the largest combined queue size. A missing socket snapshot makes these
+comparisons unavailable, including for older recordings without socket data.
+
+Captures recorded with `--pid` also include
 selected-process scheduler deltas from the first to the last sample. Missing
 scheduler samples, PID changes, or decreasing scheduler counters make these
 deltas unavailable. Captures recorded with `--tcp-info` include
-the highest observed TCP RTT when either side has TCP info socket data. When
+the highest observed TCP RTT when either side has a positive RTT measurement.
+Sockets without a reported RTT do not contribute to that maximum. When
 both captures include eBPF retransmit flow data, the comparison also shows the
 top IPv4 and IPv6 flow tuples and whether a flow list was truncated by
 `--max-ebpf-flows`. If an eBPF feature reports sample-level errors in either

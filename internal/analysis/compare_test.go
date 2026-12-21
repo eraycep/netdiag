@@ -10,7 +10,8 @@ import (
 
 func TestCompareFindingsVisibilityAndKeyDeltas(t *testing.T) {
 	baseline := comparisonRecording(0, 0, model.CollectorEnabled)
-	incident := comparisonRecording(694, 882, model.CollectorUnavailable)
+	incident := comparisonRecording(694, 882, model.CollectorEnabled)
+	incident.Collectors = append(incident.Collectors, model.CollectorManifest{CollectorName: "proc_cpu", Status: model.CollectorEnabled})
 
 	comparison, err := Compare(baseline, incident)
 	if err != nil {
@@ -21,7 +22,7 @@ func TestCompareFindingsVisibilityAndKeyDeltas(t *testing.T) {
 		t.Fatalf("visibility differences = %+v, want one", comparison.VisibilityDifferences)
 	}
 	diff := comparison.VisibilityDifferences[0]
-	if diff.Collector != "tc_qdisc" || diff.Baseline != model.CollectorEnabled || diff.Incident != model.CollectorUnavailable {
+	if diff.Collector != "proc_cpu" || diff.Baseline != model.CollectorUnavailable || diff.Incident != model.CollectorEnabled {
 		t.Fatalf("unexpected visibility diff: %+v", diff)
 	}
 
@@ -44,7 +45,7 @@ func TestCompareFindingsVisibilityAndKeyDeltas(t *testing.T) {
 	rendered := RenderComparison("baseline.json", "incident.json", comparison)
 	for _, want := range []string{
 		"Comparison: baseline.json -> incident.json",
-		"- tc_qdisc: enabled -> unavailable",
+		"- proc_cpu: unavailable -> enabled",
 		"- TCP retransmits: 0/1000 outbound segments (0.00%) -> 694/1000 outbound segments (69.40%)",
 		"- qdisc drops: 0 -> 882",
 	} {
@@ -57,11 +58,11 @@ func TestCompareFindingsVisibilityAndKeyDeltas(t *testing.T) {
 func TestCompareTCPDeltaDisplayHandlesZeroOutboundSegments(t *testing.T) {
 	now := time.Now()
 	r := model.Recording{Version: model.FormatVersion, Samples: []model.Sample{
-		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: model.TCPStats{Retransmits: 1}},
-		{Timestamp: now.Add(time.Second), ElapsedNanos: int64(2 * time.Second), TCP: model.TCPStats{Retransmits: 3}},
+		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: &model.TCPStats{Retransmits: 1}},
+		{Timestamp: now.Add(time.Second), ElapsedNanos: int64(2 * time.Second), TCP: &model.TCPStats{Retransmits: 3}},
 	}}
 
-	if got, want := tcpRetransmitDeltaDisplay(r), "2/0 outbound segments (0.00%)"; got != want {
+	if got, want := tcpRetransmitDeltaDisplay(measureInterval(r).tcp), "2/0 outbound segments (rate unavailable)"; got != want {
 		t.Fatalf("display = %q, want %q", got, want)
 	}
 }
@@ -486,7 +487,7 @@ func TestReceiveCPUDeltaDisplayHandlesMissingCPUStats(t *testing.T) {
 		nil,
 	)
 
-	got := receiveCPUDeltaDisplay(r)
+	got := receiveCPUDeltaDisplay(measureInterval(r).receive)
 	if got.softirq != "CPU1 90.0% of 1000" {
 		t.Fatalf("softirq display = %q, want CPU1 90.0%% of 1000", got.softirq)
 	}
@@ -536,11 +537,11 @@ func receiveCPUComparisonRecording(firstSoftIRQ, lastSoftIRQ []model.SoftIRQCPUS
 func tcpSocketQueueComparisonRecording(rxQueue, nonZeroRXSockets, txQueue, nonZeroTXSockets uint64) model.Recording {
 	now := time.Now()
 	return model.Recording{Version: model.FormatVersion, Samples: []model.Sample{
-		{Timestamp: now, ElapsedNanos: int64(time.Second)},
+		{Timestamp: now, ElapsedNanos: int64(time.Second), TCPSockets: &model.TCPSocketStats{}},
 		{
 			Timestamp:    now.Add(time.Second),
 			ElapsedNanos: int64(2 * time.Second),
-			TCPSockets: model.TCPSocketStats{
+			TCPSockets: &model.TCPSocketStats{
 				RXQueue:          rxQueue,
 				NonZeroRXSockets: nonZeroRXSockets,
 				TXQueue:          txQueue,
@@ -585,11 +586,11 @@ func tcpInfoRTTComparisonRecording(rtts ...float64) model.Recording {
 func tcpSocketTopQueueComparisonRecording(topQueues []model.TCPSocketQueue, truncated bool, queueCount int) model.Recording {
 	now := time.Now()
 	return model.Recording{Version: model.FormatVersion, Samples: []model.Sample{
-		{Timestamp: now, ElapsedNanos: int64(time.Second)},
+		{Timestamp: now, ElapsedNanos: int64(time.Second), TCPSockets: &model.TCPSocketStats{}},
 		{
 			Timestamp:    now.Add(time.Second),
 			ElapsedNanos: int64(2 * time.Second),
-			TCPSockets: model.TCPSocketStats{
+			TCPSockets: &model.TCPSocketStats{
 				TopQueues:          topQueues,
 				TopQueuesTruncated: truncated,
 				SocketQueueCount:   queueCount,
@@ -654,7 +655,7 @@ func comparisonRecording(retransDelta, qdiscDropDelta uint64, qdiscStatus model.
 			{
 				Timestamp:    now,
 				ElapsedNanos: int64(time.Second),
-				TCP:          model.TCPStats{OutSegments: 1000, Retransmits: 10},
+				TCP:          &model.TCPStats{OutSegments: 1000, Retransmits: 10},
 				Qdisc: model.QdiscStats{Qdiscs: []model.QdiscLineStats{
 					{Interface: "eth0", Kind: "netem", Handle: "1", Parent: "root"},
 				}},
@@ -662,7 +663,7 @@ func comparisonRecording(retransDelta, qdiscDropDelta uint64, qdiscStatus model.
 			{
 				Timestamp:    now.Add(time.Second),
 				ElapsedNanos: int64(2 * time.Second),
-				TCP:          model.TCPStats{OutSegments: 2000, Retransmits: 10 + retransDelta},
+				TCP:          &model.TCPStats{OutSegments: 2000, Retransmits: 10 + retransDelta},
 				Qdisc: model.QdiscStats{Qdiscs: []model.QdiscLineStats{
 					{Interface: "eth0", Kind: "netem", Handle: "1", Parent: "root", Drops: qdiscDropDelta},
 				}},
@@ -697,7 +698,7 @@ func TestProcessDeltaUnavailableAcrossDiscontinuity(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			r := processSchedstatRecording(model.ProcessStats{PID: 1, Timeslices: 10}, model.ProcessStats{PID: 1, Timeslices: 20})
 			r.Samples = []model.Sample{r.Samples[0], {Process: middle}, r.Samples[1]}
-			if got := processDeltaDisplay(r); got != (processDisplay{"unavailable", "unavailable", "unavailable"}) {
+			if got := processDeltaDisplay(measureInterval(r).process); got != (processDisplay{"unavailable", "unavailable", "unavailable"}) {
 				t.Fatalf("unexpected process deltas: %+v", got)
 			}
 		})

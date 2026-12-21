@@ -274,7 +274,7 @@ func TestEBPFStatsJSONIncludesRetransmitFlowsOmittedReason(t *testing.T) {
 
 func TestSampleJSONIncludesTCPSocketStats(t *testing.T) {
 	want := Sample{
-		TCPSockets: TCPSocketStats{
+		TCPSockets: &TCPSocketStats{
 			Sockets:            3,
 			Established:        2,
 			TXQueue:            17,

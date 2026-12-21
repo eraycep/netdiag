@@ -28,7 +28,7 @@ func TestTCPConnectAnalysisAndDeltas(t *testing.T) {
 		want    bool
 		display string
 	}{
-		{"zero", []uint64{100, 0, 0, 0, 0, 50, 0}, false, "0 completed, 0 >=100ms (0.0%)"},
+		{"zero", []uint64{100, 0, 0, 0, 0, 50, 0}, false, "0 completed (slow proportion unavailable)"},
 		{"fast", []uint64{200, 0, 0, 0, 0, 50, 0}, false, "100 completed, 0 >=100ms (0.0%)"},
 		{"below sample minimum", []uint64{100, 0, 0, 0, 0, 59, 0}, false, "9 completed, 9 >=100ms (100.0%)"},
 		{"below slow proportion", []uint64{191, 0, 0, 0, 0, 59, 0}, false, "100 completed, 9 >=100ms (9.0%)"},

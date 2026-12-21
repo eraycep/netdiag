@@ -29,11 +29,11 @@ type KeyDeltaChange struct {
 }
 
 func Compare(baseline, incident model.Recording) (Comparison, error) {
-	baselineFindings, err := Analyze(baseline)
+	baselineFindings, baselineMetrics, err := analyzeRecording(baseline)
 	if err != nil {
 		return Comparison{}, fmt.Errorf("analyze baseline: %w", err)
 	}
-	incidentFindings, err := Analyze(incident)
+	incidentFindings, incidentMetrics, err := analyzeRecording(incident)
 	if err != nil {
 		return Comparison{}, fmt.Errorf("analyze incident: %w", err)
 	}
@@ -43,7 +43,7 @@ func Compare(baseline, incident model.Recording) (Comparison, error) {
 		IncidentOnlyFindings:  findingDifference(incidentFindings, baselineFindings),
 		SharedFindings:        sharedFindings(baselineFindings, incidentFindings),
 		BaselineOnlyFindings:  findingDifference(baselineFindings, incidentFindings),
-		KeyDeltaChanges:       compareKeyDeltas(baseline, incident),
+		KeyDeltaChanges:       compareKeyDeltas(baseline, incident, baselineMetrics, incidentMetrics),
 	}, nil
 }
 
@@ -160,31 +160,34 @@ func findingSummarySet(findings []Finding) map[string]struct{} {
 	return result
 }
 
-func compareKeyDeltas(baseline, incident model.Recording) []KeyDeltaChange {
-	baselineReceiveCPU := receiveCPUDeltaDisplay(baseline)
-	incidentReceiveCPU := receiveCPUDeltaDisplay(incident)
+func compareKeyDeltas(baseline, incident model.Recording, baselineMetrics, incidentMetrics intervalMetrics) []KeyDeltaChange {
+	baselineReceiveCPU := receiveCPUDeltaDisplay(baselineMetrics.receive)
+	incidentReceiveCPU := receiveCPUDeltaDisplay(incidentMetrics.receive)
 	retransmitFlows := retransmitFlowDeltaDisplay(baseline, incident)
-	socketQueues := tcpSocketQueueDeltaDisplay(baseline, incident)
-	baselineTCPRTT, baselineTCPRTTOK := highestTCPRTTDisplay(baseline)
-	incidentTCPRTT, incidentTCPRTTOK := highestTCPRTTDisplay(incident)
+	baselineQueues := queueDisplay("baseline", baselineMetrics.queues)
+	incidentQueues := queueDisplay("incident", incidentMetrics.queues)
+	baselineCounters := counterDisplay(baselineMetrics)
+	incidentCounters := counterDisplay(incidentMetrics)
+	baselineTCPRTT, baselineTCPRTTOK := highestTCPRTTDisplay(baselineMetrics.rtt)
+	incidentTCPRTT, incidentTCPRTTOK := highestTCPRTTDisplay(incidentMetrics.rtt)
 
-	baselineProcess := processDeltaDisplay(baseline)
-	incidentProcess := processDeltaDisplay(incident)
+	baselineProcess := processDeltaDisplay(baselineMetrics.process)
+	incidentProcess := processDeltaDisplay(incidentMetrics.process)
 	changes := []KeyDeltaChange{
-		{Name: "TCP retransmits", BaselineDisplay: tcpRetransmitDeltaDisplay(baseline), IncidentDisplay: tcpRetransmitDeltaDisplay(incident)},
-		{Name: "TCP receive queue", BaselineDisplay: tcpReceiveQueueDisplay(baseline), IncidentDisplay: tcpReceiveQueueDisplay(incident)},
-		{Name: "TCP transmit queue", BaselineDisplay: tcpTransmitQueueDisplay(baseline), IncidentDisplay: tcpTransmitQueueDisplay(incident)},
-		{Name: "top TCP socket queues", BaselineDisplay: socketQueues.baseline, IncidentDisplay: socketQueues.incident},
+		{Name: "TCP retransmits", BaselineDisplay: tcpRetransmitDeltaDisplay(baselineMetrics.tcp), IncidentDisplay: tcpRetransmitDeltaDisplay(incidentMetrics.tcp)},
+		{Name: "TCP receive queue", BaselineDisplay: baselineQueues.rx, IncidentDisplay: incidentQueues.rx},
+		{Name: "TCP transmit queue", BaselineDisplay: baselineQueues.tx, IncidentDisplay: incidentQueues.tx},
+		{Name: "top TCP socket queues", BaselineDisplay: baselineQueues.top, IncidentDisplay: incidentQueues.top},
 		{Name: "top eBPF retransmit flows", BaselineDisplay: retransmitFlows.baseline, IncidentDisplay: retransmitFlows.incident},
 		{Name: "top NET_RX softirq CPU", BaselineDisplay: baselineReceiveCPU.softirq, IncidentDisplay: incidentReceiveCPU.softirq},
 		{Name: "top NET_RX CPU busy", BaselineDisplay: baselineReceiveCPU.busy, IncidentDisplay: incidentReceiveCPU.busy},
 		{Name: "process runtime", BaselineDisplay: baselineProcess.runtime, IncidentDisplay: incidentProcess.runtime},
 		{Name: "process runqueue wait", BaselineDisplay: baselineProcess.wait, IncidentDisplay: incidentProcess.wait},
 		{Name: "process timeslices", BaselineDisplay: baselineProcess.timeslices, IncidentDisplay: incidentProcess.timeslices},
-		{Name: "qdisc drops", BaselineDisplay: uintDeltaDisplay(qdiscDropsDelta(baseline)), IncidentDisplay: uintDeltaDisplay(qdiscDropsDelta(incident))},
-		{Name: "qdisc overlimits", BaselineDisplay: uintDeltaDisplay(qdiscOverlimitsDelta(baseline)), IncidentDisplay: uintDeltaDisplay(qdiscOverlimitsDelta(incident))},
-		{Name: "interface drops", BaselineDisplay: uintDeltaDisplay(interfaceDropsDelta(baseline)), IncidentDisplay: uintDeltaDisplay(interfaceDropsDelta(incident))},
-		{Name: "interface errors", BaselineDisplay: uintDeltaDisplay(interfaceErrorsDelta(baseline)), IncidentDisplay: uintDeltaDisplay(interfaceErrorsDelta(incident))},
+		{Name: "qdisc drops", BaselineDisplay: baselineCounters.qdiscDrops, IncidentDisplay: incidentCounters.qdiscDrops},
+		{Name: "qdisc overlimits", BaselineDisplay: baselineCounters.qdiscOverlimits, IncidentDisplay: incidentCounters.qdiscOverlimits},
+		{Name: "interface drops", BaselineDisplay: baselineCounters.interfaceDrops, IncidentDisplay: incidentCounters.interfaceDrops},
+		{Name: "interface errors", BaselineDisplay: baselineCounters.interfaceErrors, IncidentDisplay: incidentCounters.interfaceErrors},
 	}
 
 	if baselineTCPRTTOK || incidentTCPRTTOK {
@@ -234,40 +237,17 @@ type retransmitFlowComparisonDisplay struct {
 	incident string
 }
 
-type tcpSocketQueueComparisonDisplay struct {
-	baseline string
-	incident string
-}
+type socketDisplay struct{ rx, tx, top string }
 
-func tcpSocketQueueDeltaDisplay(baseline, incident model.Recording) tcpSocketQueueComparisonDisplay {
-	return tcpSocketQueueComparisonDisplay{
-		baseline: tcpSocketQueueSideDisplay("baseline", lastTCPSocketStats(baseline), 3),
-		incident: tcpSocketQueueSideDisplay("incident", lastTCPSocketStats(incident), 3),
+func queueDisplay(label string, q *queuePeaks) socketDisplay {
+	if q == nil {
+		return socketDisplay{"unavailable", "unavailable", "unavailable"}
 	}
-}
-
-func lastTCPSocketStats(r model.Recording) model.TCPSocketStats {
-	if len(r.Samples) == 0 {
-		return model.TCPSocketStats{}
+	return socketDisplay{
+		rx:  fmt.Sprintf("%d B, %d sockets non-zero", q.rx.RXQueue, q.rx.NonZeroRXSockets),
+		tx:  fmt.Sprintf("%d B, %d sockets non-zero", q.tx.TXQueue, q.tx.NonZeroTXSockets),
+		top: tcpSocketQueueSideDisplay(label, *q.combined, 3),
 	}
-	peak := r.Samples[0].TCPSockets
-	for _, sample := range r.Samples[1:] {
-		if tcpSocketQueuedBytes(sample.TCPSockets) > tcpSocketQueuedBytes(peak) {
-			peak = sample.TCPSockets
-		}
-	}
-	return peak
-}
-
-func tcpSocketQueuedBytes(stats model.TCPSocketStats) uint64 {
-	total := stats.RXQueue + stats.TXQueue
-	if total > 0 {
-		return total
-	}
-	for _, queue := range stats.TopQueues {
-		total += queue.RXQueue + queue.TXQueue
-	}
-	return total
 }
 
 func tcpSocketQueueSideDisplay(label string, stats model.TCPSocketStats, limit int) string {
@@ -294,6 +274,9 @@ func tcpSocketQueueSideDisplay(label string, stats model.TCPSocketStats, limit i
 	if len(parts) > 0 {
 		display = strings.Join(parts, "; ")
 	}
+	if len(parts) == 0 && (stats.TopQueuesTruncated || stats.SocketQueueCount > 0 || stats.RXQueue > 0 || stats.TXQueue > 0) {
+		display = "unavailable"
+	}
 	if stats.TopQueuesTruncated {
 		total := stats.SocketQueueCount
 		if total == 0 {
@@ -313,8 +296,8 @@ type retransmitFlowKey struct {
 }
 
 func retransmitFlowDeltaDisplay(baseline, incident model.Recording) retransmitFlowComparisonDisplay {
-	baselineStats, baselineOK := lastEBPFStats(baseline)
-	incidentStats, incidentOK := lastEBPFStats(incident)
+	baselineStats, baselineOK := flowSnapshot(baseline)
+	incidentStats, incidentOK := flowSnapshot(incident)
 
 	keys := retransmitFlowComparisonKeys(baselineStats, baselineOK, incidentStats, incidentOK, 3)
 
@@ -322,6 +305,25 @@ func retransmitFlowDeltaDisplay(baseline, incident model.Recording) retransmitFl
 		baseline: retransmitFlowSideDisplay("baseline", baselineStats, baselineOK, keys),
 		incident: retransmitFlowSideDisplay("incident", incidentStats, incidentOK, keys),
 	}
+}
+
+func flowSnapshot(r model.Recording) (*model.EBPFStats, bool) {
+	stats, ok := lastEBPFStats(r)
+	if !ok || !collectorAvailable(r, "ebpf_tcp_retransmit") {
+		return nil, false
+	}
+	if len(stats.TCPRetransmitFlows) == 0 {
+		if !featureAvailable(r, model.EBPFFeatureTCPRetransmitIPv4Flows) || !featureAvailable(r, model.EBPFFeatureTCPRetransmitIPv6Flows) {
+			return nil, false
+		}
+		for _, failure := range stats.FeatureErrors {
+			switch failure.Name {
+			case model.EBPFFeatureTCPRetransmitEvents, model.EBPFFeatureTCPRetransmitIPv4Flows, model.EBPFFeatureTCPRetransmitIPv6Flows:
+				return nil, false
+			}
+		}
+	}
+	return stats, true
 }
 
 func lastEBPFStats(r model.Recording) (*model.EBPFStats, bool) {
@@ -336,12 +338,19 @@ func lastEBPFStats(r model.Recording) (*model.EBPFStats, bool) {
 }
 
 func ebpfFeatureErrorsDisplay(r model.Recording) string {
-	stats, ok := lastEBPFStats(r)
-	if !ok || stats == nil || len(stats.FeatureErrors) == 0 {
-		return "none"
+	seen := make(map[model.EBPFFeatureError]bool)
+	var errors []model.EBPFFeatureError
+	for _, sample := range r.Samples {
+		if sample.EBPF == nil {
+			continue
+		}
+		for _, failure := range sample.EBPF.FeatureErrors {
+			if !seen[failure] {
+				seen[failure] = true
+				errors = append(errors, failure)
+			}
+		}
 	}
-
-	errors := append([]model.EBPFFeatureError(nil), stats.FeatureErrors...)
 	sort.Slice(errors, func(i, j int) bool {
 		if errors[i].Name != errors[j].Name {
 			return errors[i].Name < errors[j].Name
@@ -427,6 +436,9 @@ func retransmitFlowSideDisplay(label string, stats *model.EBPFStats, ok bool, ke
 	if len(parts) > 0 {
 		display = strings.Join(parts, "; ")
 	}
+	if len(parts) == 0 && (stats.TCPRetransmitFlowsTruncated || stats.TCPRetransmitFlowsOmittedReason != "" || stats.TCPRetransmitFlowCount > 0) {
+		display = "unavailable"
+	}
 	if stats.TCPRetransmitFlowsTruncated {
 		total := stats.TCPRetransmitFlowCount
 		if total == 0 {
@@ -498,166 +510,66 @@ type receiveCPUDisplay struct {
 	busy    string
 }
 
-func receiveCPUDeltaDisplay(r model.Recording) receiveCPUDisplay {
-	result := receiveCPUDisplay{
-		softirq: "unavailable",
-		busy:    "unavailable",
-	}
-	if len(r.Samples) < 2 {
+func receiveCPUDeltaDisplay(rx *receiveCPU) receiveCPUDisplay {
+	result := receiveCPUDisplay{softirq: "unavailable", busy: "unavailable"}
+	if rx == nil {
 		return result
 	}
-
-	first, last := r.Samples[0], r.Samples[len(r.Samples)-1]
-	softIRQDeltas, total, ok := softIRQNetRXDeltas(first.SoftIRQ, last.SoftIRQ)
-	if !ok || total == 0 {
-		return result
+	result.softirq = fmt.Sprintf("CPU%d %.1f%% of %d", rx.cpu, rx.share*100, rx.total)
+	if rx.busy.total > 0 {
+		result.busy = fmt.Sprintf("CPU%d %.1f%%", rx.cpu, float64(rx.busy.busy)/float64(rx.busy.total)*100)
 	}
-	topCPU, topDelta, ok := largestCPUDelta(softIRQDeltas)
-	if !ok {
-		return result
-	}
-	result.softirq = fmt.Sprintf("CPU%d %.1f%% of %d", topCPU, float64(topDelta)/float64(total)*100, total)
-
-	busyDeltas, ok := cpuBusyDeltas(first.CPU, last.CPU)
-	if !ok {
-		return result
-	}
-	busy, ok := busyDeltas[topCPU]
-	if !ok || busy.total == 0 {
-		return result
-	}
-	result.busy = fmt.Sprintf("CPU%d %.1f%%", topCPU, float64(busy.busy)/float64(busy.total)*100)
-
 	return result
 }
 
-func tcpRetransmitDeltaDisplay(r model.Recording) string {
-	if len(r.Samples) < 2 {
-		return "0/0 outbound segments (0.00%)"
+func tcpRetransmitDeltaDisplay(tcp *tcpDelta) string {
+	if tcp == nil {
+		return "unavailable"
 	}
-	first, last := r.Samples[0], r.Samples[len(r.Samples)-1]
-	retransmits := delta(last.TCP.Retransmits, first.TCP.Retransmits)
-	out := delta(last.TCP.OutSegments, first.TCP.OutSegments)
-	if out == 0 {
-		return fmt.Sprintf("%d/0 outbound segments (0.00%%)", retransmits)
+	if tcp.outbound == 0 {
+		return fmt.Sprintf("%d/0 outbound segments (rate unavailable)", tcp.retransmits)
 	}
-	return fmt.Sprintf("%d/%d outbound segments (%.2f%%)", retransmits, out, float64(retransmits)/float64(out)*100)
+	return fmt.Sprintf("%d/%d outbound segments (%.2f%%)", tcp.retransmits, tcp.outbound, float64(tcp.retransmits)/float64(tcp.outbound)*100)
 }
 
-func uintDeltaDisplay(value uint64) string {
-	return fmt.Sprintf("%d", value)
+type counterValues struct {
+	qdiscDrops, qdiscOverlimits, interfaceDrops, interfaceErrors string
 }
 
-func qdiscDropsDelta(r model.Recording) uint64 {
-	var total uint64
-	for _, d := range qdiscDeltaValues(r, func(q model.QdiscLineStats) uint64 { return q.Drops }) {
-		total += d
+func counterDisplay(m intervalMetrics) counterValues {
+	result := counterValues{"unavailable", "unavailable", "unavailable", "unavailable"}
+	if m.iface != nil {
+		result.interfaceDrops = fmt.Sprint(m.iface.drops)
+		result.interfaceErrors = fmt.Sprint(m.iface.errors)
 	}
-	return total
-}
-
-func qdiscOverlimitsDelta(r model.Recording) uint64 {
-	var total uint64
-	for _, d := range qdiscDeltaValues(r, func(q model.QdiscLineStats) uint64 { return q.Overlimits }) {
-		total += d
-	}
-	return total
-}
-
-func qdiscDeltaValues(r model.Recording, value func(model.QdiscLineStats) uint64) []uint64 {
-	if len(r.Samples) < 2 {
-		return nil
-	}
-	first, last := r.Samples[0].Qdisc, r.Samples[len(r.Samples)-1].Qdisc
-	if len(first.Qdiscs) == 0 || len(last.Qdiscs) == 0 {
-		return nil
-	}
-	firstByKey := make(map[string]model.QdiscLineStats, len(first.Qdiscs))
-	for _, qdisc := range first.Qdiscs {
-		firstByKey[qdiscKey(qdisc)] = qdisc
-	}
-	var deltas []uint64
-	for _, current := range last.Qdiscs {
-		previous, ok := firstByKey[qdiscKey(current)]
-		if !ok {
-			continue
+	if len(m.qdiscs) > 0 {
+		var drops, overlimits uint64
+		for _, d := range m.qdiscs {
+			drops += d.drops
+			overlimits += d.overlimits
 		}
-		deltas = append(deltas, delta(value(current), value(previous)))
+		result.qdiscDrops = fmt.Sprint(drops)
+		result.qdiscOverlimits = fmt.Sprint(overlimits)
 	}
-	return deltas
+	return result
 }
 
-func interfaceDropsDelta(r model.Recording) uint64 {
-	if len(r.Samples) < 2 {
-		return 0
-	}
-	first, last := r.Samples[0].Interface, r.Samples[len(r.Samples)-1].Interface
-	if first == nil || last == nil {
-		return 0
-	}
-	return delta(last.RXDropped, first.RXDropped) + delta(last.TXDropped, first.TXDropped)
-}
-
-func interfaceErrorsDelta(r model.Recording) uint64 {
-	if len(r.Samples) < 2 {
-		return 0
-	}
-	first, last := r.Samples[0].Interface, r.Samples[len(r.Samples)-1].Interface
-	if first == nil || last == nil {
-		return 0
-	}
-	return delta(last.RXErrors, first.RXErrors) + delta(last.TXErrors, first.TXErrors)
-}
-
-func tcpReceiveQueueDisplay(r model.Recording) string {
-	if len(r.Samples) == 0 {
-		return "unavailable"
-	}
-	_, peak, ok := peakTCPSocketQueueSample(r.Samples, "rx")
-	if !ok {
-		return "unavailable"
-	}
-	return fmt.Sprintf("%d B, %d sockets non-zero", peak.TCPSockets.RXQueue, peak.TCPSockets.NonZeroRXSockets)
-}
-
-func tcpTransmitQueueDisplay(r model.Recording) string {
-	if len(r.Samples) == 0 {
-		return "unavailable"
-	}
-	_, peak, ok := peakTCPSocketQueueSample(r.Samples, "tx")
-	if !ok {
-		return "unavailable"
-	}
-	return fmt.Sprintf("%d B, %d sockets non-zero", peak.TCPSockets.TXQueue, peak.TCPSockets.NonZeroTXSockets)
-}
-
-func highestTCPRTTDisplay(r model.Recording) (string, bool) {
-	highest := 0.0
-	found := false
-	for _, sample := range r.Samples {
-		if sample.TCPInfo == nil {
-			continue
-		}
-		for _, socket := range sample.TCPInfo.Sockets {
-			if !found || socket.RTTMillis > highest {
-				highest = socket.RTTMillis
-				found = true
-			}
-		}
-	}
-	if !found {
+func highestTCPRTTDisplay(top *model.TCPInfoSocket) (string, bool) {
+	if top == nil {
 		return "unavailable", false
 	}
-	return fmt.Sprintf("%.1f ms", highest), true
+	if top.RTTMillis < 0.05 {
+		return "<0.1 ms", true
+	}
+	return fmt.Sprintf("%.1f ms", top.RTTMillis), true
 }
 
 type processDisplay struct {
 	runtime, wait, timeslices string
 }
 
-func processDeltaDisplay(r model.Recording) processDisplay {
-	stats, ok := processDelta(r.Samples)
-	if !ok {
+func processDeltaDisplay(stats *model.ProcessStats) processDisplay {
+	if stats == nil {
 		return processDisplay{"unavailable", "unavailable", "unavailable"}
 	}
 	return processDisplay{

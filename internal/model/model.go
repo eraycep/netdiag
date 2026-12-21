@@ -38,8 +38,8 @@ type Host struct {
 
 type Sample struct {
 	Timestamp    time.Time       `json:"timestamp"`
-	TCP          TCPStats        `json:"tcp"`
-	TCPSockets   TCPSocketStats  `json:"tcp_sockets"`
+	TCP          *TCPStats       `json:"tcp"`
+	TCPSockets   *TCPSocketStats `json:"tcp_sockets"`
 	TCPInfo      *TCPInfoStats   `json:"tcp_info,omitempty"`
 	SoftIRQ      SoftIRQStats    `json:"softirq"`
 	Interface    *InterfaceStats `json:"interface,omitempty"`

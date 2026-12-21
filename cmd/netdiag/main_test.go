@@ -492,12 +492,12 @@ func TestCompareCommand(t *testing.T) {
 
 	now := time.Now()
 	baseline := model.Recording{Version: model.FormatVersion, Samples: []model.Sample{
-		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: model.TCPStats{OutSegments: 1000, Retransmits: 10}},
-		{Timestamp: now.Add(time.Second), ElapsedNanos: int64(2 * time.Second), TCP: model.TCPStats{OutSegments: 2000, Retransmits: 10}},
+		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: &model.TCPStats{OutSegments: 1000, Retransmits: 10}},
+		{Timestamp: now.Add(time.Second), ElapsedNanos: int64(2 * time.Second), TCP: &model.TCPStats{OutSegments: 2000, Retransmits: 10}},
 	}}
 	incident := model.Recording{Version: model.FormatVersion, Samples: []model.Sample{
-		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: model.TCPStats{OutSegments: 1000, Retransmits: 10}},
-		{Timestamp: now.Add(time.Second), ElapsedNanos: int64(2 * time.Second), TCP: model.TCPStats{OutSegments: 2000, Retransmits: 40}},
+		{Timestamp: now, ElapsedNanos: int64(time.Second), TCP: &model.TCPStats{OutSegments: 1000, Retransmits: 10}},
+		{Timestamp: now.Add(time.Second), ElapsedNanos: int64(2 * time.Second), TCP: &model.TCPStats{OutSegments: 2000, Retransmits: 40}},
 	}}
 	writeTestRecording(t, baselinePath, baseline)
 	writeTestRecording(t, incidentPath, incident)

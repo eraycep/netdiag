@@ -75,6 +75,20 @@ Reproduce diagnostic signals with the [experiment guides](docs/experiments):
 - [TCP RTT delay](docs/experiments/tcp-rtt-delay.md)
 - [Connect latency](docs/experiments/connect-latency.md), [refused connects](docs/experiments/tcp-connect-refused.md) and [immediate errors](docs/experiments/tcp-connect-immediate.md)
 
+To replay saved experiments without root, set `NETDIAG_REPLAY_DIR` to the
+absolute path of the capture directory. With all nine experiments saved in
+the repository root, run
+
+```sh
+NETDIAG_REPLAY_DIR="$PWD" go test -count=1 -v ./internal/analysis -run TestExperimentReplay
+```
+
+For paired captures, the target finding must appear only after impairment.
+Other findings are logged for review. The packet loss and receive queue
+experiments have a single capture each, so replay checks detection only.
+Use a subtest name such as `-run TestExperimentReplay/qdisc-drop` to replay
+one experiment. The regular Go tests use synthetic data and need no captures.
+
 Recorder overhead and workload-impact methods are documented in
 [benchmarks](docs/benchmarks).
 
