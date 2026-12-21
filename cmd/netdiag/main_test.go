@@ -672,3 +672,42 @@ func writeTestRecording(t *testing.T, path string, recording model.Recording) {
 		t.Fatal(err)
 	}
 }
+
+func TestRecordRejectsUnexpectedArgumentBeforeWriting(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "capture.json")
+	err := record([]string{"--ebpf=false", "--max-samples=1", "--output=" + path, "extra", "--duration=1s"})
+	if err == nil || !strings.Contains(err.Error(), "extra") {
+		t.Fatalf("expected unexpected argument error, got %v", err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("expected no capture, got %v", err)
+	}
+}
+
+type failingCollector struct {
+	fakeRecordingEBPFCollector
+	closes int
+}
+
+func (*failingCollector) Sample(int) (model.EBPFStats, error) {
+	return model.EBPFStats{}, errors.New("sample failed")
+}
+
+func (c *failingCollector) Close() error {
+	c.closes++
+	return nil
+}
+
+func TestRecordClosesFailedCollectorOnce(t *testing.T) {
+	previous := newEBPFCollector
+	t.Cleanup(func() { newEBPFCollector = previous })
+	c := &failingCollector{}
+	newEBPFCollector = func() (recordingEBPFCollector, error) { return c, nil }
+	path := filepath.Join(t.TempDir(), "capture.json")
+	if err := record([]string{"--max-samples=1", "--output=" + path}); err != nil {
+		t.Fatal(err)
+	}
+	if c.closes != 1 {
+		t.Fatalf("closed collector %d times", c.closes)
+	}
+}

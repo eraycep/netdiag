@@ -225,7 +225,9 @@ outbound segment denominators and percentages so raw retransmit counts are not
 misread without traffic volume, and TCP socket queue deltas show the final
 aggregate queue sizes, non-empty socket counts, and top bounded socket queue
 tuples when available. Captures recorded with `--pid` also include
-selected-process scheduler deltas. Captures recorded with `--tcp-info` include
+selected-process scheduler deltas from the first to the last sample. Missing
+scheduler samples, PID changes, or decreasing scheduler counters make these
+deltas unavailable. Captures recorded with `--tcp-info` include
 the highest observed TCP RTT when either side has TCP info socket data. When
 both captures include eBPF retransmit flow data, the comparison also shows the
 top IPv4 and IPv6 flow tuples and whether a flow list was truncated by

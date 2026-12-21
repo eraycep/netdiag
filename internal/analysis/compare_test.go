@@ -261,9 +261,9 @@ func TestCompareReportsProcessSchedstatSignalChanges(t *testing.T) {
 
 	rendered := RenderComparison("baseline.json", "incident.json", comparison)
 	for _, want := range []string{
-		"- process runtime: 1000000 ns -> 2500000 ns",
-		"- process runqueue wait: 200000 ns -> 1800000 ns",
-		"- process timeslices: 10 -> 25",
+		"- process runtime: 900000 ns -> 2400000 ns",
+		"- process runqueue wait: 150000 ns -> 1750000 ns",
+		"- process timeslices: 8 -> 23",
 	} {
 		if !strings.Contains(rendered, want) {
 			t.Fatalf("rendered comparison missing %q:\n%s", want, rendered)
@@ -553,7 +553,7 @@ func tcpSocketQueueComparisonRecording(rxQueue, nonZeroRXSockets, txQueue, nonZe
 func processComparisonRecording(process *model.ProcessStats) model.Recording {
 	now := time.Now()
 	return model.Recording{Version: model.FormatVersion, Samples: []model.Sample{
-		{Timestamp: now, ElapsedNanos: int64(time.Second)},
+		{Timestamp: now, ElapsedNanos: int64(time.Second), Process: &model.ProcessStats{RuntimeNanos: 100000, RunqueueWaitNanos: 50000, Timeslices: 2}},
 		{
 			Timestamp:    now.Add(time.Second),
 			ElapsedNanos: int64(2 * time.Second),
@@ -686,4 +686,20 @@ func containsString(values []string, want string) bool {
 		}
 	}
 	return false
+}
+
+func TestProcessDeltaUnavailableAcrossDiscontinuity(t *testing.T) {
+	for name, middle := range map[string]*model.ProcessStats{
+		"gap":         nil,
+		"changed pid": {PID: 42, Timeslices: 11},
+		"reset":       {PID: 1, Timeslices: 9},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := processSchedstatRecording(model.ProcessStats{PID: 1, Timeslices: 10}, model.ProcessStats{PID: 1, Timeslices: 20})
+			r.Samples = []model.Sample{r.Samples[0], {Process: middle}, r.Samples[1]}
+			if got := processDeltaDisplay(r); got != (processDisplay{"unavailable", "unavailable", "unavailable"}) {
+				t.Fatalf("unexpected process deltas: %+v", got)
+			}
+		})
+	}
 }

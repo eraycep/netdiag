@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptrace"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -80,4 +81,45 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
 	return f(req)
+}
+
+func TestWorkloadRejectsUnexpectedArguments(t *testing.T) {
+	for command, flag := range map[string]string{"server": "--payload-bytes=0", "client": "--duration=0"} {
+		err := run([]string{command, flag, "extra"})
+		if err == nil || !strings.Contains(err.Error(), "extra") {
+			t.Fatalf("%s: expected unexpected argument error, got %v", command, err)
+		}
+	}
+}
+
+func TestFetchIgnoresUnmatchedConnectDone(t *testing.T) {
+	client := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		trace := httptrace.ContextClientTrace(req.Context())
+		trace.ConnectStart("tcp", "127.0.0.1:80")
+		trace.ConnectDone("tcp", "127.0.0.2:80", nil)
+		return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+	})}
+	metrics, err := fetch(context.Background(), client, "http://localhost/")
+	if err != nil || metrics.hadConnect {
+		t.Fatalf("unmatched connection recorded: %+v, err %v", metrics, err)
+	}
+}
+
+func TestFetchConcurrentConnectAttempts(t *testing.T) {
+	client := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		trace := httptrace.ContextClientTrace(req.Context())
+		var attempts sync.WaitGroup
+		for _, addr := range []string{"127.0.0.1:80", "[::1]:80"} {
+			attempts.Go(func() {
+				trace.ConnectStart("tcp", addr)
+				trace.ConnectDone("tcp", addr, nil)
+			})
+		}
+		attempts.Wait()
+		return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+	})}
+	metrics, err := fetch(context.Background(), client, "http://localhost/")
+	if err != nil || !metrics.hadConnect {
+		t.Fatalf("missing connection timing: %+v, err %v", metrics, err)
+	}
 }

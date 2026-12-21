@@ -46,6 +46,9 @@ func runServer(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if fs.NArg() != 0 {
+		return fmt.Errorf("%s: unexpected argument %q", fs.Name(), fs.Arg(0))
+	}
 	if *payloadBytes < 1 {
 		return errors.New("payload-bytes must be positive")
 	}
@@ -83,6 +86,9 @@ func runClient(args []string) error {
 	newConnection := fs.Bool("new-connection", false, "disable HTTP keepalives so each request creates a new TCP connection")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if fs.NArg() != 0 {
+		return fmt.Errorf("%s: unexpected argument %q", fs.Name(), fs.Arg(0))
 	}
 	if *duration <= 0 {
 		return errors.New("duration must be positive")
@@ -149,6 +155,8 @@ func executeClient(url string, duration time.Duration, concurrency int, timeout 
 		},
 	}
 
+	defer client.CloseIdleConnections()
+
 	var succeeded atomic.Uint64
 	var failed atomic.Uint64
 	latenciesByWorker := make([][]float64, concurrency)
@@ -193,16 +201,26 @@ func executeClient(url string, duration time.Duration, concurrency int, timeout 
 
 func fetch(ctx context.Context, client *http.Client, url string) (requestMetrics, error) {
 	var metrics requestMetrics
-	var connectStart time.Time
+	// Trace hooks can run concurrently and outlive the request.
+	var mu sync.Mutex
+	type endpoint struct{ network, addr string }
+	starts := make(map[endpoint]time.Time)
 	trace := &httptrace.ClientTrace{
-		ConnectStart: func(_, _ string) {
-			connectStart = time.Now()
+		ConnectStart: func(network, addr string) {
+			mu.Lock()
+			defer mu.Unlock()
+			starts[endpoint{network, addr}] = time.Now()
 		},
-		ConnectDone: func(_, _ string, err error) {
-			if err != nil || connectStart.IsZero() {
+		ConnectDone: func(network, addr string, err error) {
+			mu.Lock()
+			defer mu.Unlock()
+			key := endpoint{network, addr}
+			start, ok := starts[key]
+			delete(starts, key)
+			if err != nil || !ok || metrics.hadConnect {
 				return
 			}
-			metrics.connectMillis = float64(time.Since(connectStart).Microseconds()) / 1000
+			metrics.connectMillis = float64(time.Since(start).Microseconds()) / 1000
 			metrics.hadConnect = true
 		},
 	}
@@ -222,6 +240,8 @@ func fetch(ctx context.Context, client *http.Client, url string) (requestMetrics
 		return requestMetrics{}, fmt.Errorf("unexpected status %s", resp.Status)
 	}
 	_, err = io.Copy(io.Discard, resp.Body)
+	mu.Lock()
+	defer mu.Unlock()
 	return metrics, err
 }
 

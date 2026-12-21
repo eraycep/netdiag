@@ -1259,3 +1259,17 @@ func TestAnalyzeLegacyRecordingUsesWallClockTime(t *testing.T) {
 		t.Fatalf("legacy duration did not use wall time: %s", evidence)
 	}
 }
+
+func TestAnalyzeProcessCounterResetMidCapture(t *testing.T) {
+	r := processSchedstatRecording(
+		model.ProcessStats{PID: 123, RuntimeNanos: 100, Timeslices: 10},
+		model.ProcessStats{PID: 123, RuntimeNanos: 200, Timeslices: 20, RunqueueWaitNanos: 50000000},
+	)
+	middle := model.Sample{ElapsedNanos: int64(1500 * time.Millisecond), Process: &model.ProcessStats{PID: 123, RuntimeNanos: 1, Timeslices: 11}}
+	r.Samples = []model.Sample{r.Samples[0], middle, r.Samples[1]}
+	assertNoProcessSchedstatFinding(t, r)
+	findings, err := Analyze(r)
+	if err != nil || !strings.Contains(Render(findings), "process schedstat counter decreased") {
+		t.Fatalf("missing reset evidence: %+v, err %v", findings, err)
+	}
+}

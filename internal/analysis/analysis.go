@@ -98,7 +98,7 @@ func Analyze(r model.Recording) ([]Finding, error) {
 	if finding, ok := analyzeTCPConnectImmediate(r, seconds); ok {
 		findings = append(findings, finding)
 	}
-	if finding, ok := analyzeProcessSchedstat(first, last); ok {
+	if finding, ok := analyzeProcessSchedstat(r.Samples); ok {
 		findings = append(findings, finding)
 	}
 	if !resets.qdisc {
@@ -347,17 +347,41 @@ func tcpSocketQueueEvidence(stats model.TCPSocketStats, queue string) []string {
 	return evidence
 }
 
-func analyzeProcessSchedstat(first, last model.Sample) (Finding, bool) {
-	if first.Process == nil || last.Process == nil {
-		return Finding{}, false
-	}
-	if last.Process.RunqueueWaitNanos <= first.Process.RunqueueWaitNanos {
-		return Finding{}, false
-	}
+func processCountersDecreased(prev, curr *model.ProcessStats) bool {
+	return curr.RuntimeNanos < prev.RuntimeNanos ||
+		curr.RunqueueWaitNanos < prev.RunqueueWaitNanos ||
+		curr.Timeslices < prev.Timeslices
+}
 
-	waitDelta := last.Process.RunqueueWaitNanos - first.Process.RunqueueWaitNanos
-	runtimeDelta := delta(last.Process.RuntimeNanos, first.Process.RuntimeNanos)
-	timeslicesDelta := delta(last.Process.Timeslices, first.Process.Timeslices)
+func processDelta(samples []model.Sample) (model.ProcessStats, bool) {
+	if len(samples) < 2 || samples[0].Process == nil {
+		return model.ProcessStats{}, false
+	}
+	first := samples[0].Process
+	prev := first
+	for i := 1; i < len(samples); i++ {
+		curr := samples[i].Process
+		if curr == nil || curr.PID != first.PID || processCountersDecreased(prev, curr) {
+			return model.ProcessStats{}, false
+		}
+		prev = curr
+	}
+	return model.ProcessStats{
+		PID:               first.PID,
+		RuntimeNanos:      prev.RuntimeNanos - first.RuntimeNanos,
+		RunqueueWaitNanos: prev.RunqueueWaitNanos - first.RunqueueWaitNanos,
+		Timeslices:        prev.Timeslices - first.Timeslices,
+	}, true
+}
+
+func analyzeProcessSchedstat(samples []model.Sample) (Finding, bool) {
+	stats, ok := processDelta(samples)
+	if !ok {
+		return Finding{}, false
+	}
+	waitDelta := stats.RunqueueWaitNanos
+	runtimeDelta := stats.RuntimeNanos
+	timeslicesDelta := stats.Timeslices
 	if waitDelta < minProcessRunqueueWaitGrowth || timeslicesDelta == 0 {
 		return Finding{}, false
 	}
@@ -367,8 +391,8 @@ func analyzeProcessSchedstat(first, last model.Sample) (Finding, bool) {
 		Confidence: "possible",
 		Summary:    "Selected process accumulated runqueue wait time",
 		Evidence: []string{
-			fmt.Sprintf("process %d runqueue wait increased by %.1f ms", last.Process.PID, nanosToMillis(waitDelta)),
-			fmt.Sprintf("process %d ran for %.1f ms across %d timeslices", last.Process.PID, nanosToMillis(runtimeDelta), timeslicesDelta),
+			fmt.Sprintf("process %d runqueue wait increased by %.1f ms", stats.PID, nanosToMillis(waitDelta)),
+			fmt.Sprintf("process %d ran for %.1f ms across %d timeslices", stats.PID, nanosToMillis(runtimeDelta), timeslicesDelta),
 		},
 		NextStep: "Check CPU saturation, scheduler pressure, and whether this process shares CPUs with softirq or IRQ handling.",
 	}, true
@@ -735,6 +759,10 @@ func detectCounterResets(samples []model.Sample, useElapsed bool) counterResetSt
 		softirqReset, softirqEvidence := softIRQCounterResetEvidence(previous.SoftIRQ, current.SoftIRQ, start, end)
 		result.softirq = result.softirq || softirqReset
 		result.evidence = append(result.evidence, softirqEvidence...)
+
+		if prev, curr := previous.Process, current.Process; prev != nil && curr != nil && prev.PID == curr.PID {
+			record("process schedstat", processCountersDecreased(prev, curr))
+		}
 
 		if previous.Interface != nil && current.Interface != nil {
 			interfaceReset := decreased(current.Interface.RXPackets, previous.Interface.RXPackets) ||

@@ -168,6 +168,8 @@ func compareKeyDeltas(baseline, incident model.Recording) []KeyDeltaChange {
 	baselineTCPRTT, baselineTCPRTTOK := highestTCPRTTDisplay(baseline)
 	incidentTCPRTT, incidentTCPRTTOK := highestTCPRTTDisplay(incident)
 
+	baselineProcess := processDeltaDisplay(baseline)
+	incidentProcess := processDeltaDisplay(incident)
 	changes := []KeyDeltaChange{
 		{Name: "TCP retransmits", BaselineDisplay: tcpRetransmitDeltaDisplay(baseline), IncidentDisplay: tcpRetransmitDeltaDisplay(incident)},
 		{Name: "TCP receive queue", BaselineDisplay: tcpReceiveQueueDisplay(baseline), IncidentDisplay: tcpReceiveQueueDisplay(incident)},
@@ -176,9 +178,9 @@ func compareKeyDeltas(baseline, incident model.Recording) []KeyDeltaChange {
 		{Name: "top eBPF retransmit flows", BaselineDisplay: retransmitFlows.baseline, IncidentDisplay: retransmitFlows.incident},
 		{Name: "top NET_RX softirq CPU", BaselineDisplay: baselineReceiveCPU.softirq, IncidentDisplay: incidentReceiveCPU.softirq},
 		{Name: "top NET_RX CPU busy", BaselineDisplay: baselineReceiveCPU.busy, IncidentDisplay: incidentReceiveCPU.busy},
-		{Name: "process runtime", BaselineDisplay: processRuntimeDisplay(baseline), IncidentDisplay: processRuntimeDisplay(incident)},
-		{Name: "process runqueue wait", BaselineDisplay: processRunqueueWaitDisplay(baseline), IncidentDisplay: processRunqueueWaitDisplay(incident)},
-		{Name: "process timeslices", BaselineDisplay: processTimeslicesDisplay(baseline), IncidentDisplay: processTimeslicesDisplay(incident)},
+		{Name: "process runtime", BaselineDisplay: baselineProcess.runtime, IncidentDisplay: incidentProcess.runtime},
+		{Name: "process runqueue wait", BaselineDisplay: baselineProcess.wait, IncidentDisplay: incidentProcess.wait},
+		{Name: "process timeslices", BaselineDisplay: baselineProcess.timeslices, IncidentDisplay: incidentProcess.timeslices},
 		{Name: "qdisc drops", BaselineDisplay: uintDeltaDisplay(qdiscDropsDelta(baseline)), IncidentDisplay: uintDeltaDisplay(qdiscDropsDelta(incident))},
 		{Name: "qdisc overlimits", BaselineDisplay: uintDeltaDisplay(qdiscOverlimitsDelta(baseline)), IncidentDisplay: uintDeltaDisplay(qdiscOverlimitsDelta(incident))},
 		{Name: "interface drops", BaselineDisplay: uintDeltaDisplay(interfaceDropsDelta(baseline)), IncidentDisplay: uintDeltaDisplay(interfaceDropsDelta(incident))},
@@ -649,42 +651,18 @@ func highestTCPRTTDisplay(r model.Recording) (string, bool) {
 	return fmt.Sprintf("%.1f ms", highest), true
 }
 
-func lastProcessStats(r model.Recording) (*model.ProcessStats, bool) {
-	if len(r.Samples) == 0 {
-		return nil, false
-	}
-
-	stats := r.Samples[len(r.Samples)-1].Process
-	if stats == nil {
-		return nil, false
-	}
-
-	return stats, true
+type processDisplay struct {
+	runtime, wait, timeslices string
 }
 
-func processRuntimeDisplay(r model.Recording) string {
-	stats, ok := lastProcessStats(r)
+func processDeltaDisplay(r model.Recording) processDisplay {
+	stats, ok := processDelta(r.Samples)
 	if !ok {
-		return "unavailable"
+		return processDisplay{"unavailable", "unavailable", "unavailable"}
 	}
-
-	return fmt.Sprintf("%d ns", stats.RuntimeNanos)
-}
-
-func processRunqueueWaitDisplay(r model.Recording) string {
-	stats, ok := lastProcessStats(r)
-	if !ok {
-		return "unavailable"
+	return processDisplay{
+		runtime:    fmt.Sprintf("%d ns", stats.RuntimeNanos),
+		wait:       fmt.Sprintf("%d ns", stats.RunqueueWaitNanos),
+		timeslices: fmt.Sprintf("%d", stats.Timeslices),
 	}
-
-	return fmt.Sprintf("%d ns", stats.RunqueueWaitNanos)
-}
-
-func processTimeslicesDisplay(r model.Recording) string {
-	stats, ok := lastProcessStats(r)
-	if !ok {
-		return "unavailable"
-	}
-
-	return fmt.Sprintf("%d", stats.Timeslices)
 }

@@ -82,6 +82,9 @@ func record(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if fs.NArg() != 0 {
+		return fmt.Errorf("%s: unexpected argument %q", fs.Name(), fs.Arg(0))
+	}
 
 	if *duration <= 0 || *interval <= 0 {
 		return errors.New("duration and interval must be positive")
@@ -143,7 +146,11 @@ func record(args []string) error {
 		} else {
 			r.EBPFFeatures = bpfCollector.Features()
 			syncEBPFCollectorStatuses(&r)
-			defer bpfCollector.Close()
+			defer func() {
+				if bpfCollector != nil {
+					_ = bpfCollector.Close()
+				}
+			}()
 		}
 	}
 
