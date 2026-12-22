@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 func connectClosedCount(sample model.Sample) (uint64, bool) {

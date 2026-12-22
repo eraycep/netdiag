@@ -110,7 +110,12 @@ Use `--max-ebpf-flow-samples=-1` for the default unlimited sample budget.
 ## Recording behavior
 
 Recordings stop when either `--duration` or `--max-samples` is reached. The
-sample limit defaults to `3600` and must be positive.
+sample limit defaults to `3600` and must be positive. Reaching it before the
+requested duration prints a notice.
+
+If a required collector fails after sampling has started, for example because
+the selected interface disappeared, the samples collected so far are saved and
+the command exits with an error.
 
 The completed recording is written to a temporary file with `0600` permissions
 and atomically renamed over the output path. If the process is interrupted
@@ -228,6 +233,10 @@ samples, disabled or unavailable collectors, counter resets, and changes to
 the set of qdiscs make the affected interval deltas `unavailable`. Other
 signals remain usable. With zero outbound TCP segments, comparison shows
 the retransmit count and marks the percentage unavailable.
+
+Qdisc totals follow the parent/child hierarchy. Parents such as `mq` and `htb`
+already include their children's drops, so each subtree contributes the larger
+of its own count and its children's combined count.
 
 TCP receive and transmit queue sizes and non-empty socket counts come from
 the respective peak samples. The top socket list comes from the sample with
@@ -508,6 +517,8 @@ the next engineering direction.
 - Procfs TCP counters are network-namespace scoped while the eBPF counter is
   host-wide, so their retransmission deltas need not match.
 - Counter correlation does not locate latency precisely inside the kernel path.
+- TCP connect probes support x86-64 only. Other architectures report the
+  collector as unavailable.
 - Qdisc collection depends on `tc` and netlink access.
 - IRQ-to-interface matching depends on kernel/driver naming and sysfs metadata.
 - CPU concentration findings are conservative correlations, not proof that CPU

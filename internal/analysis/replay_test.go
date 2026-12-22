@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 // Replay local experiment output without committing endpoint or host data.

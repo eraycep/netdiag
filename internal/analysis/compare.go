@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 type Comparison struct {
@@ -543,13 +543,8 @@ func counterDisplay(m intervalMetrics) counterValues {
 		result.interfaceErrors = fmt.Sprint(m.iface.errors)
 	}
 	if len(m.qdiscs) > 0 {
-		var drops, overlimits uint64
-		for _, d := range m.qdiscs {
-			drops += d.drops
-			overlimits += d.overlimits
-		}
-		result.qdiscDrops = fmt.Sprint(drops)
-		result.qdiscOverlimits = fmt.Sprint(overlimits)
+		result.qdiscDrops = fmt.Sprint(qdiscTotal(m.qdiscs, func(d qdiscDelta) uint64 { return d.drops }))
+		result.qdiscOverlimits = fmt.Sprint(qdiscTotal(m.qdiscs, func(d qdiscDelta) uint64 { return d.overlimits }))
 	}
 	return result
 }

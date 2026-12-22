@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 type retransmitSource interface {

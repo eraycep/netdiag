@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 const (

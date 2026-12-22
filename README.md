@@ -87,18 +87,18 @@ histogram boundaries, diagnostic rules and output examples.
 ## Publishing a release
 
 CI runs on branch pushes and pull requests. To publish a stable release, push
-the intended commit and then push a new version tag. For example, for the
-first release at the current commit, run
+the intended commit and then push a new version tag. For example:
 
 ```sh
-git tag -a v0.1.0 -m "netdiag v0.1.0"
-git push origin v0.1.0
+git tag -a v0.2.0 -m "netdiag v0.2.0"
+git push origin v0.2.0
 ```
 
 The release workflow runs CI on the tagged commit, packages Linux amd64
 binaries, tests the extracted archive against the bundled examples, and
 uploads the archive and checksums to GitHub Releases. It uses the repository's
-built-in Actions token. The embedded TCP connect probes target x86 registers.
+built-in Actions token. TCP connect probes support x86-64 only; other
+architectures report that collector as unavailable.
 
 ## Development and validation
 
@@ -159,5 +159,3 @@ specifies otherwise.
 - The two eBPF programs in `bpf/*.bpf.c` and their compiled `.o` files in
   `internal/ebpfcollector/` are available under your choice of the
   [MIT License](LICENSES/MIT.txt) or [GPL-2.0-only](LICENSES/GPL-2.0-only.txt).
-- [`bpf/tcp_connect.h`](bpf/tcp_connect.h) retains its existing
-  `LGPL-2.1 OR BSD-2-Clause` license declaration.

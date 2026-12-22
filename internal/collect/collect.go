@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 type Collector struct {
@@ -250,7 +250,7 @@ func (c Collector) readInterrupts(iface string) (model.IRQStats, error) {
 		if err != nil {
 			continue
 		}
-		if _, ok := interfaceIRQs[irqNumber]; !ok && !strings.Contains(description, iface) {
+		if _, ok := interfaceIRQs[irqNumber]; !ok && !mentionsInterface(description, iface) {
 			continue
 		}
 
@@ -290,6 +290,26 @@ func (c Collector) readInterrupts(iface string) (model.IRQStats, error) {
 	return model.IRQStats{
 		IRQs: irqLines,
 	}, nil
+}
+
+// mentionsInterface matches driver names such as eth1-TxRx-0 without letting
+// eth1 also match eth10 or veth1.
+func mentionsInterface(description, iface string) bool {
+	isWord := func(b byte) bool {
+		return b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
+	}
+	for start := 0; ; {
+		i := strings.Index(description[start:], iface)
+		if i < 0 {
+			return false
+		}
+		i += start
+		end := i + len(iface)
+		if (i == 0 || !isWord(description[i-1])) && (end == len(description) || !isWord(description[end])) {
+			return true
+		}
+		start = i + 1
+	}
 }
 
 func (c Collector) interfaceIRQIDs(iface string) map[string]struct{} {

@@ -8,7 +8,7 @@ import (
 	"sort"
 
 	"github.com/cilium/ebpf/link"
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 // Collector counts kernel TCP retransmit tracepoint events. It deliberately

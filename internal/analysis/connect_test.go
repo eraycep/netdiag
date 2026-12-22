@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 func connectRecording(buckets ...[]uint64) model.Recording {

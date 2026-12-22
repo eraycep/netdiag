@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 var (
@@ -26,7 +26,7 @@ func (c Collector) readCPU() (model.CPUStats, error) {
 
 	pressure, err := c.readCPUPressure()
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
+		if cpuPressureUnavailable(err) {
 			return stats, nil
 		}
 		return model.CPUStats{}, err
@@ -34,6 +34,12 @@ func (c Collector) readCPU() (model.CPUStats, error) {
 	stats.Pressure = pressure
 
 	return stats, nil
+}
+
+// Kernels built with PSI but booted with it disabled (the default on some
+// distributions) expose the file and fail with EOPNOTSUPP.
+func cpuPressureUnavailable(err error) bool {
+	return errors.Is(err, os.ErrNotExist) || errors.Is(err, errors.ErrUnsupported)
 }
 
 func (c Collector) readCPUStat() (model.CPUStats, error) {
@@ -140,7 +146,7 @@ func (c Collector) readCPUPressure() (*model.CPUPressureStats, error) {
 
 func parseCPUPressure(raw string) (*model.CPUPressureStats, error) {
 	var stats model.CPUPressureStats
-	var foundSome, foundFull bool
+	var foundSome bool
 
 	scanner := bufio.NewScanner(strings.NewReader(raw))
 	for scanner.Scan() {
@@ -170,7 +176,6 @@ func parseCPUPressure(raw string) (*model.CPUPressureStats, error) {
 			stats.FullAvg60 = values.avg60
 			stats.FullAvg300 = values.avg300
 			stats.FullTotal = values.total
-			foundFull = true
 		default:
 			return nil, fmt.Errorf("malformed /proc/pressure/cpu: unknown pressure class %q", fields[0])
 		}
@@ -178,8 +183,10 @@ func parseCPUPressure(raw string) (*model.CPUPressureStats, error) {
 	if err := scanner.Err(); err != nil {
 		return nil, err
 	}
-	if !foundSome || !foundFull {
-		return nil, errors.New("malformed /proc/pressure/cpu: some and full rows are required")
+	// Kernels before 5.13 have no full row for CPU. Later kernels report it as
+	// zero at the system level, so leaving it zero is equivalent.
+	if !foundSome {
+		return nil, errors.New("malformed /proc/pressure/cpu: some row is required")
 	}
 
 	return &stats, nil

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 func TestParseTCPSocketStats(t *testing.T) {

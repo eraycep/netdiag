@@ -3,21 +3,29 @@ package collect
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"fmt"
 	"net"
 	"os/exec"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 func (c Collector) ReadTCPInfo(maxSockets int) (model.TCPInfoStats, error) {
 	if maxSockets < 0 {
 		return model.TCPInfoStats{}, fmt.Errorf("max TCP info sockets must be non-negative")
 	}
-	output, err := exec.Command("ss", "-tin").Output()
+	// A stuck ss must not stall the other collectors.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	output, err := exec.CommandContext(ctx, "ss", "-tin").Output()
+	if ctx.Err() != nil {
+		return model.TCPInfoStats{}, fmt.Errorf("ss -tin timed out: %w", ctx.Err())
+	}
 	if err != nil {
 		return model.TCPInfoStats{}, fmt.Errorf("run ss -tin: %w", err)
 	}

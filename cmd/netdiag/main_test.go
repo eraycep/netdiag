@@ -11,8 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eray/netdiag/internal/ebpfcollector"
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/collect"
+	"github.com/eraycep/netdiag/internal/ebpfcollector"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 func TestAtomicWriteRecording(t *testing.T) {
@@ -709,5 +710,56 @@ func TestRecordClosesFailedCollectorOnce(t *testing.T) {
 	}
 	if c.closes != 1 {
 		t.Fatalf("closed collector %d times", c.closes)
+	}
+}
+
+type hookEBPFCollector struct {
+	fakeRecordingEBPFCollector
+	onSample func()
+}
+
+func (h *hookEBPFCollector) Sample(int) (model.EBPFStats, error) {
+	h.onSample()
+	return model.EBPFStats{}, nil
+}
+
+func TestRecordKeepsSamplesWhenInterfaceDisappears(t *testing.T) {
+	previousEBPF, previousHost := newEBPFCollector, newHostCollector
+	t.Cleanup(func() { newEBPFCollector, newHostCollector = previousEBPF, previousHost })
+
+	sys := t.TempDir()
+	stats := filepath.Join(sys, "class/net/test0/statistics")
+	if err := os.MkdirAll(stats, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"rx_packets", "tx_packets", "rx_bytes", "tx_bytes", "rx_dropped", "tx_dropped", "rx_errors", "tx_errors"} {
+		if err := os.WriteFile(filepath.Join(stats, name), []byte("1\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	newHostCollector = func() collect.Collector { return collect.Collector{ProcRoot: "/proc", SysRoot: sys} }
+	samples := 0
+	newEBPFCollector = func() (recordingEBPFCollector, error) {
+		return &hookEBPFCollector{onSample: func() {
+			if samples++; samples == 2 {
+				_ = os.RemoveAll(stats)
+			}
+		}}, nil
+	}
+
+	output := filepath.Join(t.TempDir(), "capture.json")
+	var err error
+	captureStderr(t, func() {
+		err = record([]string{"--interface", "test0", "--duration", "5s", "--interval", "5ms", "--output", output})
+	})
+	if err == nil || !strings.Contains(err.Error(), "saved 2 samples") {
+		t.Fatalf("error = %v, want early stop with 2 saved samples", err)
+	}
+	r, err := readRecording(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Samples) != 2 || r.EndedAt.IsZero() {
+		t.Fatalf("saved %d samples, ended at %v", len(r.Samples), r.EndedAt)
 	}
 }

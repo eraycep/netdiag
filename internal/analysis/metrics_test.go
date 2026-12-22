@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 func measuredRecording() model.Recording {
@@ -171,6 +171,32 @@ func TestIsolatedSignals(t *testing.T) {
 			got, err := Analyze(r)
 			if err != nil || len(got) != 1 || got[0].Summary != tc.want {
 				t.Fatalf("findings %v, error %v", findingSummaries(got), err)
+			}
+		})
+	}
+}
+
+func TestQdiscTotalDoesNotDoubleCountHierarchy(t *testing.T) {
+	line := func(kind, handle, parent string, drops uint64) qdiscDelta {
+		return qdiscDelta{current: model.QdiscLineStats{Interface: "eth0", Kind: kind, Handle: handle, Parent: parent}, drops: drops}
+	}
+	tests := []struct {
+		name   string
+		deltas []qdiscDelta
+		want   uint64
+	}{
+		// Counts taken from tc output on Linux 6.8.
+		{"mq", []qdiscDelta{line("mq", "1", "root", 199), line("netem", "8005", "1:2", 141), line("netem", "8004", "1:1", 58)}, 199},
+		{"htb", []qdiscDelta{line("htb", "1", "root", 383), line("pfifo", "10", "1:1", 383)}, 383},
+		{"default mq", []qdiscDelta{line("mq", "0", "root", 7), line("fq_codel", "0", ":2", 4), line("fq_codel", "0", ":1", 3)}, 7},
+		{"parent without child drops", []qdiscDelta{line("x", "1", "root", 0), line("pfifo", "10", "1:1", 5)}, 5},
+		{"root and ingress", []qdiscDelta{line("fq", "1", "root", 2), line("ingress", "ffff", "ffff:fff1", 3)}, 5},
+		{"three levels", []qdiscDelta{line("mq", "1", "root", 9), line("htb", "2", "1:1", 9), line("pfifo", "3", "2:1", 9)}, 9},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := qdiscTotal(tt.deltas, func(d qdiscDelta) uint64 { return d.drops }); got != tt.want {
+				t.Fatalf("got %d drops, want %d", got, tt.want)
 			}
 		})
 	}

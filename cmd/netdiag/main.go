@@ -14,14 +14,17 @@ import (
 
 	"github.com/google/renameio/v2"
 
-	"github.com/eray/netdiag/internal/analysis"
-	"github.com/eray/netdiag/internal/collect"
-	"github.com/eray/netdiag/internal/ebpfcollector"
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/analysis"
+	"github.com/eraycep/netdiag/internal/collect"
+	"github.com/eraycep/netdiag/internal/ebpfcollector"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return
+		}
 		fmt.Fprintln(os.Stderr, "netdiag:", err)
 		os.Exit(1)
 	}
@@ -55,6 +58,8 @@ type recordingEBPFCollector interface {
 	Features() []model.EBPFFeatureStatus
 	Close() error
 }
+
+var newHostCollector = collect.New
 
 var newEBPFCollector = func() (recordingEBPFCollector, error) {
 	collector, err := ebpfcollector.New()
@@ -110,7 +115,7 @@ func record(args []string) error {
 		r.EBPFFeatures = ebpfcollector.DisabledFeatures()
 	}
 
-	c := collect.New()
+	c := newHostCollector()
 
 	if *maxSamples < 1 {
 		return errors.New("max samples must be positive")
@@ -170,7 +175,16 @@ func record(args []string) error {
 	for {
 		sample, err := c.Sample(*iface, *maxTCPSocketQueues)
 		if err != nil {
-			return err
+			if len(r.Samples) == 0 {
+				return err
+			}
+			// The interface can disappear during the incident being recorded.
+			// Keep the samples collected before the failure.
+			r.EndedAt = time.Now().UTC()
+			if writeErr := writeRecording(*output, r); writeErr != nil {
+				return errors.Join(err, writeErr)
+			}
+			return fmt.Errorf("capture stopped early; saved %d samples to %s: %w", len(r.Samples), *output, err)
 		}
 
 		if irqCollectorActive {
@@ -252,6 +266,9 @@ func record(args []string) error {
 
 		r.Samples = append(r.Samples, sample)
 		if len(r.Samples) >= *maxSamples {
+			if elapsed := time.Since(captureStart); elapsed < *duration {
+				fmt.Fprintf(os.Stderr, "netdiag: stopped after %s of %s: reached --max-samples=%d\n", elapsed.Round(time.Millisecond), *duration, *maxSamples)
+			}
 			r.EndedAt = time.Now().UTC()
 			return writeRecording(*output, r)
 		}

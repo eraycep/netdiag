@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 type fakeRetransmitSource struct {

@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 func TestRetransmitFlowFromBPFConvertsAddressesAndPorts(t *testing.T) {

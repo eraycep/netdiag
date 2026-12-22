@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 type Finding struct {
@@ -378,9 +378,7 @@ func ebpfFeatureVisibilityEvidence(r model.Recording, name string) []string {
 
 func analyzeQdiscDrops(deltas []qdiscDelta) (Finding, bool) {
 	var evidence []string
-	var finalBacklogPackets uint64
 	for _, d := range deltas {
-		finalBacklogPackets += d.current.BacklogPackets
 		if d.drops > 0 || d.overlimits > 0 {
 			evidence = append(evidence, fmt.Sprintf(
 				"qdisc %s on %s recorded %d drops and %d overlimits",
@@ -394,7 +392,7 @@ func analyzeQdiscDrops(deltas []qdiscDelta) (Finding, bool) {
 	if len(evidence) == 0 {
 		return Finding{}, false
 	}
-	if finalBacklogPackets > 0 {
+	if finalBacklogPackets := qdiscTotal(deltas, func(d qdiscDelta) uint64 { return d.current.BacklogPackets }); finalBacklogPackets > 0 {
 		evidence = append(evidence, fmt.Sprintf("qdisc backlog ended at %d packets", finalBacklogPackets))
 	}
 
@@ -444,6 +442,54 @@ func qdiscDeltas(first, last model.QdiscStats) ([]qdiscDelta, bool) {
 		})
 	}
 	return deltas, true
+}
+
+// qdiscTotal sums a counter over a qdisc hierarchy. The kernel usually counts
+// a child's drops in its parents too (mq reports the sum of its queues), so
+// each subtree contributes the larger of its own value and its children's.
+func qdiscTotal(deltas []qdiscDelta, value func(qdiscDelta) uint64) uint64 {
+	children := make(map[int][]int)
+	var roots []int
+	for i := range deltas {
+		if parent, ok := qdiscParent(deltas, i); ok {
+			children[parent] = append(children[parent], i)
+		} else {
+			roots = append(roots, i)
+		}
+	}
+	var subtree func(int) uint64
+	subtree = func(i int) uint64 {
+		var sum uint64
+		for _, child := range children[i] {
+			sum += subtree(child)
+		}
+		return max(sum, value(deltas[i]))
+	}
+	var total uint64
+	for _, root := range roots {
+		total += subtree(root)
+	}
+	return total
+}
+
+func qdiscParent(deltas []qdiscDelta, child int) (int, bool) {
+	c := deltas[child].current
+	major, _, ok := strings.Cut(c.Parent, ":")
+	if !ok {
+		return 0, false
+	}
+	for i := range deltas {
+		q := deltas[i].current
+		if i == child || q.Interface != c.Interface {
+			continue
+		}
+		// The default mq root has handle 0:, and tc prints its children as
+		// "parent :1". Those children also have handle 0:, so match the root.
+		if major == "" && q.Parent == "root" || major != "" && q.Handle == major {
+			return i, true
+		}
+	}
+	return 0, false
 }
 
 func qdiscKey(qdisc model.QdiscLineStats) string {

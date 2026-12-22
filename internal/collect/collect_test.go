@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 func TestReadTCPFixtures(t *testing.T) {
@@ -188,6 +188,25 @@ func TestReadInterruptsFixtures(t *testing.T) {
 				t.Fatalf("got %+v, want %+v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestMentionsInterface(t *testing.T) {
+	tests := []struct {
+		description, iface string
+		want               bool
+	}{
+		{"IR-PCI-MSI 524288-edge eth1", "eth1", true},
+		{"IR-PCI-MSI 524288-edge eth1-TxRx-0", "eth1", true},
+		{"PCI-MSI i40e-eth1-TxRx-0", "eth1", true},
+		{"PCI-MSI eth10-TxRx-0", "eth1", false},
+		{"PCI-MSI veth1", "eth1", false},
+		{"PCI-MSI eth10, eth1", "eth1", true},
+	}
+	for _, tt := range tests {
+		if got := mentionsInterface(tt.description, tt.iface); got != tt.want {
+			t.Errorf("mentionsInterface(%q, %q) = %v, want %v", tt.description, tt.iface, got, tt.want)
+		}
 	}
 }
 

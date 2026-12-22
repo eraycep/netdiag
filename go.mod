@@ -1,4 +1,4 @@
-module github.com/eray/netdiag
+module github.com/eraycep/netdiag
 
 go 1.26.2
 

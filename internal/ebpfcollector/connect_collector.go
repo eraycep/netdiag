@@ -3,9 +3,10 @@ package ebpfcollector
 import (
 	"errors"
 	"fmt"
+	"runtime"
 
 	"github.com/cilium/ebpf/link"
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 type ConnectCollector struct {
@@ -26,6 +27,11 @@ func NewConnectCollector() (*ConnectCollector, error) {
 // A zero target observes the whole host. Tests use a process filter so unrelated
 // traffic cannot satisfy their assertions.
 func newConnectCollector(targetTGID int32) (*ConnectCollector, error) {
+	// The kprobes read arguments from x86-64 registers. bpf2go embeds the same
+	// object on every little-endian target, where it would record garbage.
+	if runtime.GOARCH != "amd64" {
+		return nil, fmt.Errorf("tcp connect probes support amd64 only, not %s", runtime.GOARCH)
+	}
 	var objects tcpConnectObjects
 	var links []link.Link
 	spec, err := loadTcpConnect()

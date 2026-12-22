@@ -1,6 +1,6 @@
 package analysis
 
-import "github.com/eray/netdiag/internal/model"
+import "github.com/eraycep/netdiag/internal/model"
 
 // Interval counters need continuous coverage. A missing observation can hide
 // a reset even when the last counter is greater than the first.

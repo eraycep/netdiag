@@ -1,10 +1,13 @@
 package collect
 
 import (
+	"fmt"
+	"os"
 	"reflect"
+	"syscall"
 	"testing"
 
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 func TestReadCPUStatFixtures(t *testing.T) {
@@ -93,13 +96,33 @@ func TestParseCPUPressure(t *testing.T) {
 	}
 }
 
+func TestParseCPUPressureAllowsMissingFull(t *testing.T) {
+	got, err := parseCPUPressure("some avg10=0.10 avg60=0.20 avg300=0.30 total=123\n")
+	assertErrorContains(t, err, "")
+	want := &model.CPUPressureStats{SomeAvg10: 0.10, SomeAvg60: 0.20, SomeAvg300: 0.30, SomeTotal: 123}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestCPUPressureUnavailable(t *testing.T) {
+	for _, errno := range []syscall.Errno{syscall.ENOENT, syscall.EOPNOTSUPP} {
+		if err := fmt.Errorf("read: %w", &os.PathError{Op: "read", Err: errno}); !cpuPressureUnavailable(err) {
+			t.Errorf("%v should mean pressure is unavailable", errno)
+		}
+	}
+	if cpuPressureUnavailable(syscall.EIO) {
+		t.Error("EIO should remain an error")
+	}
+}
+
 func TestParseCPUPressureRejectsMalformedInput(t *testing.T) {
 	tests := []struct {
 		name    string
 		raw     string
 		wantErr string
 	}{
-		{name: "missing full", raw: "some avg10=0.00 avg60=0.00 avg300=0.00 total=1\n", wantErr: "some and full rows are required"},
+		{name: "missing some", raw: "full avg10=0.00 avg60=0.00 avg300=0.00 total=1\n", wantErr: "some row is required"},
 		{name: "unknown row", raw: "other avg10=0.00 avg60=0.00 avg300=0.00 total=1\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=1\n", wantErr: "unknown pressure class"},
 		{name: "missing field", raw: "some avg10=0.00 avg60=0.00 avg300=0.00\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=1\n", wantErr: "malformed /proc/pressure/cpu line"},
 		{name: "invalid float", raw: "some avg10=x avg60=0.00 avg300=0.00 total=1\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=1\n", wantErr: "parse CPU pressure avg10"},

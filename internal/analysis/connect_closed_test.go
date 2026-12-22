@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eray/netdiag/internal/model"
+	"github.com/eraycep/netdiag/internal/model"
 )
 
 func closedRecording(counts ...uint64) model.Recording {

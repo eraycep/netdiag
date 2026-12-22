@@ -1,4 +1,8 @@
 /bin/
+/netdiag
+/netdiag-workload
+__pycache__/
+*.py[cod]
 *.json
 # Only these reviewed example captures are public.
 !/examples/qdisc/baseline.json
