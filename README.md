@@ -9,12 +9,18 @@ They describe observations and correlations, not proven root cause.
 
 ## Try it without root
 
-Build on Linux with Go (see [go.mod](go.mod)) and Make. The
+On Linux x86-64, download the archive and `SHA256SUMS` from
+[GitHub Releases](https://github.com/eraycep/netdiag/releases) once a tagged
+release is available. In the download directory, run `sha256sum -c SHA256SUMS`,
+extract the archive with `tar -xzf <archive-name>`, and enter the extracted
+directory. The archive includes both binaries and the example captures.
+
+To build from source, run `make build` on Linux with the Go version in
+[go.mod](go.mod). The
 [sanitized examples](examples/) come from controlled experiments. You can
 replay them offline without loading eBPF programs or changing network settings.
 
 ```sh
-make build
 ./bin/netdiag compare examples/qdisc/baseline.json examples/qdisc/impaired.json
 ./bin/netdiag analyze examples/connect/impaired.json
 ```
@@ -77,6 +83,22 @@ Useful recording options:
 
 See the [usage and recording reference](docs/reference.md) for budgets,
 histogram boundaries, diagnostic rules and output examples.
+
+## Publishing a release
+
+CI runs on branch pushes and pull requests. To publish a stable release, push
+the intended commit and then push a new version tag. For example, for the
+first release at the current commit, run
+
+```sh
+git tag -a v0.1.0 -m "netdiag v0.1.0"
+git push origin v0.1.0
+```
+
+The release workflow runs CI on the tagged commit, packages Linux amd64
+binaries, tests the extracted archive against the bundled examples, and
+uploads the archive and checksums to GitHub Releases. It uses the repository's
+built-in Actions token. The embedded TCP connect probes target x86 registers.
 
 ## Development and validation
 
