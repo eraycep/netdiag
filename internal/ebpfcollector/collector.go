@@ -40,7 +40,9 @@ func newRetransmitCollector() (*retransmitCollector, error) {
 		return nil, fmt.Errorf("load tcp retransmit programs: %w", err)
 	}
 
-	tracepoint, err := link.Tracepoint("tcp", "tcp_retransmit_skb", objects.CountTcpRetransmit, nil)
+	tracepoint, err := link.AttachRawTracepoint(link.RawTracepointOptions{
+		Name: "tcp_retransmit_skb", Program: objects.CountTcpRetransmit,
+	})
 	if err != nil {
 		objects.Close()
 		return nil, fmt.Errorf("attach tcp_retransmit_skb tracepoint: %w", err)

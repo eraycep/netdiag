@@ -2,7 +2,7 @@
 #include "vmlinux.h"
 #include <bpf/bpf_helpers.h>
 #include <bpf/bpf_core_read.h>
-#include <bpf/bpf_tracing.h>
+#include <bpf/bpf_endian.h>
 
 #define AF_INET 2
 #define AF_INET6 10
@@ -46,12 +46,14 @@ struct {
 	__type(value, __u64);
 } retransmit_count SEC(".maps");
 
-static __always_inline void count_tcp_retransmit_ipv6(struct trace_event_raw_tcp_event_sk_skb *skb);
-static __always_inline void count_tcp_retransmit_ipv4(struct trace_event_raw_tcp_event_sk_skb *skb);
+static __always_inline void count_tcp_retransmit_ipv6(const struct sock *sk);
+static __always_inline void count_tcp_retransmit_ipv4(const struct sock *sk);
 
-SEC("tracepoint/tcp/tcp_retransmit_skb")
-int count_tcp_retransmit(struct trace_event_raw_tcp_event_sk_skb *skb)
+// The trace event record changed in Linux 7.0. Both signatures pass sk first.
+SEC("raw_tracepoint/tcp_retransmit_skb")
+int count_tcp_retransmit(struct bpf_raw_tracepoint_args *ctx)
 {
+	const struct sock *sk = (const struct sock *)ctx->args[0];
 	__u32 key = 0;
 	__u64 *count = bpf_map_lookup_elem(&retransmit_count, &key);
 	__u16 family = 0;
@@ -59,27 +61,29 @@ int count_tcp_retransmit(struct trace_event_raw_tcp_event_sk_skb *skb)
 	if (count)
 		__sync_fetch_and_add(count, 1);
 
-	BPF_CORE_READ_INTO(&family, skb, family);
+	BPF_CORE_READ_INTO(&family, sk, __sk_common.skc_family);
 
 	if (family == AF_INET) {
-		count_tcp_retransmit_ipv4(skb);
+		count_tcp_retransmit_ipv4(sk);
 	} else if (family == AF_INET6) {
-		count_tcp_retransmit_ipv6(skb);
+		count_tcp_retransmit_ipv6(sk);
 	}
 
 	return 0;
 }
 
-static __always_inline void count_tcp_retransmit_ipv4(struct trace_event_raw_tcp_event_sk_skb *skb) {
+static __always_inline void count_tcp_retransmit_ipv4(const struct sock *sk) {
 	struct flow_key_ipv4 flow_key = {};
 	struct netdiag_flow_stats initial = {
 		.retransmits = 1,
 	};
 
-	BPF_CORE_READ_INTO(&flow_key.saddr, skb, saddr);
-	BPF_CORE_READ_INTO(&flow_key.daddr, skb, daddr);
-	BPF_CORE_READ_INTO(&flow_key.sport, skb, sport);
-	BPF_CORE_READ_INTO(&flow_key.dport, skb, dport);
+	if (BPF_CORE_READ_INTO(&flow_key.saddr, (const struct inet_sock *)sk, inet_saddr) ||
+	    BPF_CORE_READ_INTO(&flow_key.daddr, sk, __sk_common.skc_daddr) ||
+	    BPF_CORE_READ_INTO(&flow_key.sport, sk, __sk_common.skc_num) ||
+	    BPF_CORE_READ_INTO(&flow_key.dport, sk, __sk_common.skc_dport))
+		return;
+	flow_key.dport = bpf_ntohs(flow_key.dport);
 
 	struct netdiag_flow_stats *stats = bpf_map_lookup_elem(&tcp_retransmit_flows_ipv4, &flow_key);
 
@@ -90,16 +94,18 @@ static __always_inline void count_tcp_retransmit_ipv4(struct trace_event_raw_tcp
 	}
 }
 
-static __always_inline void count_tcp_retransmit_ipv6(struct trace_event_raw_tcp_event_sk_skb *skb) {
+static __always_inline void count_tcp_retransmit_ipv6(const struct sock *sk) {
 	struct flow_key_ipv6 flow_key = {};
 	struct netdiag_flow_stats initial = {
 		.retransmits = 1,
 	};
 
-	BPF_CORE_READ_INTO(&flow_key.saddr, skb, saddr_v6);
-	BPF_CORE_READ_INTO(&flow_key.daddr, skb, daddr_v6);
-	BPF_CORE_READ_INTO(&flow_key.sport, skb, sport);
-	BPF_CORE_READ_INTO(&flow_key.dport, skb, dport);
+	if (BPF_CORE_READ_INTO(&flow_key.saddr, sk, __sk_common.skc_v6_rcv_saddr) ||
+	    BPF_CORE_READ_INTO(&flow_key.daddr, sk, __sk_common.skc_v6_daddr) ||
+	    BPF_CORE_READ_INTO(&flow_key.sport, sk, __sk_common.skc_num) ||
+	    BPF_CORE_READ_INTO(&flow_key.dport, sk, __sk_common.skc_dport))
+		return;
+	flow_key.dport = bpf_ntohs(flow_key.dport);
 
 	struct netdiag_flow_stats *stats = bpf_map_lookup_elem(&tcp_retransmit_flows_ipv6, &flow_key);
 
