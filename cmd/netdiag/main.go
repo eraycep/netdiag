@@ -187,6 +187,19 @@ func record(args []string) error {
 			return fmt.Errorf("capture stopped early; saved %d samples to %s: %w", len(r.Samples), *output, err)
 		}
 
+		if *iface != "" && len(r.Samples) == 0 {
+			topology, err := c.ReadNUMATopology(*iface)
+			if err != nil {
+				if updateErr := updateCollectorStatus(r.Collectors, "numa_topology", model.CollectorUnavailable, err.Error()); updateErr != nil {
+					return updateErr
+				}
+				fmt.Fprintf(os.Stderr, "netdiag: NUMA placement unavailable; continuing without it: %v\n", err)
+			}
+			if len(topology.Nodes) > 0 {
+				r.NUMA = &topology
+			}
+		}
+
 		if irqCollectorActive {
 			irq, err := c.ReadInterrupts(*iface)
 			if err != nil {
@@ -448,6 +461,11 @@ func buildCollectorManifest(iface string, pid int, useEBPF bool, useTCPInfo bool
 			CollectorName:   "proc_interrupts",
 			Status:          interruptStatus,
 			VisibilityScope: "host interrupt counts and affinity for IRQs associated with the selected interface",
+		},
+		{
+			CollectorName:   "numa_topology",
+			Status:          interruptStatus,
+			VisibilityScope: "NUMA node of the selected interface and CPUs in each host node, read once per capture",
 		},
 		{
 			CollectorName:   "tc_qdisc",

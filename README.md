@@ -64,7 +64,7 @@ For an unprivileged capture:
 - TCP retransmissions, socket queue growth, and optional RTT/congestion details.
 - Per-CPU network softirq activity, CPU utilization, and optional process
   scheduler wait time.
-- Interface errors/drops, IRQ affinity, and qdisc counters.
+- Interface errors/drops, IRQ affinity, NUMA placement, and qdisc counters.
 - eBPF IPv4/IPv6 retransmit flows, completed-connect latency histograms,
   closes before establishment, and immediate connect-function errors.
 

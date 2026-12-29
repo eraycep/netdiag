@@ -108,6 +108,7 @@ func analyzeRecording(r model.Recording) ([]Finding, intervalMetrics, error) {
 		findings = append(findings, finding)
 	}
 	if finding, ok := analyzeReceiveCPUConcentration(metrics.receive, first, last); ok {
+		finding.Evidence = append(finding.Evidence, numaCPUEvidence(r, metrics.receive.cpu)...)
 		findings = append(findings, finding)
 	}
 	if len(findings) == 0 {
@@ -117,6 +118,9 @@ func analyzeRecording(r model.Recording) ([]Finding, intervalMetrics, error) {
 			Evidence: []string{fmt.Sprintf("analyzed %d samples across %.1f seconds", len(r.Samples), seconds)},
 			NextStep: "Enable additional collectors or use workload-specific instrumentation before excluding kernel or application latency.",
 		})
+	}
+	if finding, ok := analyzeNUMAInterrupts(metrics.numa, r.Interface); ok {
+		findings = append(findings, finding)
 	}
 	return findings, metrics, nil
 }

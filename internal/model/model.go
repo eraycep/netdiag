@@ -2,7 +2,7 @@ package model
 
 import "time"
 
-const FormatVersion = 15
+const FormatVersion = 16
 
 const (
 	EBPFFeatureTCPRetransmitEvents    = "tcp_retransmit_events"
@@ -20,15 +20,29 @@ const (
 )
 
 type Recording struct {
-	Version      int                 `json:"version"`
-	StartedAt    time.Time           `json:"started_at"`
-	EndedAt      time.Time           `json:"ended_at"`
-	Host         Host                `json:"host"`
-	Interface    string              `json:"interface,omitempty"`
-	PID          int                 `json:"pid,omitempty"`
+	Version   int       `json:"version"`
+	StartedAt time.Time `json:"started_at"`
+	EndedAt   time.Time `json:"ended_at"`
+	Host      Host      `json:"host"`
+	Interface string    `json:"interface,omitempty"`
+	PID       int       `json:"pid,omitempty"`
+	// Read once: placement does not change during a capture. Nil means not
+	// collected, including captures written before this field.
+	NUMA         *NUMATopology       `json:"numa,omitempty"`
 	Samples      []Sample            `json:"samples"`
 	Collectors   []CollectorManifest `json:"collectors"`
 	EBPFFeatures []EBPFFeatureStatus `json:"ebpf_features,omitempty"`
+}
+
+type NUMATopology struct {
+	// Nil when the kernel does not report the selected interface's node.
+	InterfaceNode *int       `json:"interface_node,omitempty"`
+	Nodes         []NUMANode `json:"nodes"`
+}
+
+type NUMANode struct {
+	Node int   `json:"node"`
+	CPUs []int `json:"cpus"`
 }
 
 type Host struct {

@@ -198,6 +198,14 @@ func compareKeyDeltas(baseline, incident model.Recording, baselineMetrics, incid
 		})
 	}
 
+	if baselineMetrics.numa != nil || incidentMetrics.numa != nil {
+		changes = append(changes, KeyDeltaChange{
+			Name:            "remote NUMA interrupts",
+			BaselineDisplay: numaInterruptsDisplay(baselineMetrics.numa),
+			IncidentDisplay: numaInterruptsDisplay(incidentMetrics.numa),
+		})
+	}
+
 	baselineFeatureErrors := ebpfFeatureErrorsDisplay(baseline)
 	if hasTCPConnectEvidence(baseline) || hasTCPConnectEvidence(incident) {
 		changes = append(changes, KeyDeltaChange{
