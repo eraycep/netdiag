@@ -198,6 +198,21 @@ func compareKeyDeltas(baseline, incident model.Recording, baselineMetrics, incid
 		})
 	}
 
+	if baselineMetrics.numa != nil || incidentMetrics.numa != nil {
+		changes = append(changes, KeyDeltaChange{
+			Name:            "remote NUMA interrupts",
+			BaselineDisplay: numaInterruptsDisplay(baselineMetrics.numa),
+			IncidentDisplay: numaInterruptsDisplay(incidentMetrics.numa),
+		})
+	}
+	if baselineMetrics.memory != nil || incidentMetrics.memory != nil {
+		changes = append(changes, KeyDeltaChange{
+			Name:            "remote NUMA page allocations (host-wide)",
+			BaselineDisplay: numaMemoryDisplay(baselineMetrics.memory),
+			IncidentDisplay: numaMemoryDisplay(incidentMetrics.memory),
+		})
+	}
+
 	baselineFeatureErrors := ebpfFeatureErrorsDisplay(baseline)
 	if hasTCPConnectEvidence(baseline) || hasTCPConnectEvidence(incident) {
 		changes = append(changes, KeyDeltaChange{

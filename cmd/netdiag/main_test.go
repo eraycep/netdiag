@@ -540,8 +540,8 @@ func TestBuildCollectorManifest(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			manifest := buildCollectorManifest(tt.iface, tt.pid, tt.useEBPF, tt.useTCPInfo)
-			if len(manifest) != 11 {
-				t.Fatalf("got %d collectors, want 11", len(manifest))
+			if len(manifest) != 13 {
+				t.Fatalf("got %d collectors, want 13", len(manifest))
 			}
 			assertCollectorStatus(t, manifest, "proc_tcp", model.CollectorEnabled)
 			assertCollectorStatus(t, manifest, "proc_tcp_sockets", model.CollectorEnabled)
@@ -550,6 +550,8 @@ func TestBuildCollectorManifest(t *testing.T) {
 			assertCollectorStatus(t, manifest, "proc_pid_schedstat", tt.processStatus)
 			assertCollectorStatus(t, manifest, "interface_stats", tt.interfaceStatus)
 			assertCollectorStatus(t, manifest, "proc_interrupts", tt.interfaceStatus)
+			assertCollectorStatus(t, manifest, "numa_topology", tt.interfaceStatus)
+			assertCollectorStatus(t, manifest, "numa_memory", tt.interfaceStatus)
 			assertCollectorStatus(t, manifest, "tc_qdisc", tt.interfaceStatus)
 			assertCollectorStatus(t, manifest, "ebpf_tcp_retransmit", tt.ebpfStatus)
 			assertCollectorStatus(t, manifest, "ebpf_tcp_connect", tt.ebpfStatus)
