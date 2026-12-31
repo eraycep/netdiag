@@ -167,6 +167,7 @@ func record(args []string) error {
 	defer ticker.Stop()
 
 	irqCollectorActive := *iface != ""
+	numaMemoryActive := *iface != ""
 	qdiscCollectorActive := *iface != ""
 	processCollectorActive := *pid > 0
 	tcpInfoCollectorActive := *useTCPInfo
@@ -197,6 +198,30 @@ func record(args []string) error {
 			}
 			if len(topology.Nodes) > 0 {
 				r.NUMA = &topology
+			}
+			status, reason := model.CollectorEnabled, ""
+			switch len(topology.Nodes) {
+			case 0:
+				status, reason = model.CollectorUnavailable, "NUMA nodes are unknown"
+			case 1:
+				status, reason = model.CollectorDisabled, "host has a single NUMA node"
+			}
+			numaMemoryActive = status == model.CollectorEnabled
+			if err := updateCollectorStatus(r.Collectors, "numa_memory", status, reason); err != nil {
+				return err
+			}
+		}
+
+		if numaMemoryActive {
+			memory, err := c.ReadNUMAMemory(r.NUMA.Nodes)
+			if err != nil {
+				numaMemoryActive = false
+				if updateErr := updateCollectorStatus(r.Collectors, "numa_memory", model.CollectorUnavailable, err.Error()); updateErr != nil {
+					return updateErr
+				}
+				fmt.Fprintf(os.Stderr, "netdiag: NUMA memory counters unavailable; continuing without them: %v\n", err)
+			} else {
+				sample.NUMAMemory = memory
 			}
 		}
 
@@ -466,6 +491,11 @@ func buildCollectorManifest(iface string, pid int, useEBPF bool, useTCPInfo bool
 			CollectorName:   "numa_topology",
 			Status:          interruptStatus,
 			VisibilityScope: "NUMA node of the selected interface and CPUs in each host node, read once per capture",
+		},
+		{
+			CollectorName:   "numa_memory",
+			Status:          interruptStatus,
+			VisibilityScope: "host-wide page allocation counters per NUMA node; not scoped to an interface or process",
 		},
 		{
 			CollectorName:   "tc_qdisc",

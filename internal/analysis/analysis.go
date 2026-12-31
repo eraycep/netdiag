@@ -120,6 +120,7 @@ func analyzeRecording(r model.Recording) ([]Finding, intervalMetrics, error) {
 		})
 	}
 	if finding, ok := analyzeNUMAInterrupts(metrics.numa, r.Interface); ok {
+		finding.Evidence = append(finding.Evidence, numaMemoryEvidence(metrics.memory)...)
 		findings = append(findings, finding)
 	}
 	return findings, metrics, nil

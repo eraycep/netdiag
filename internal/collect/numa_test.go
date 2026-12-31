@@ -64,3 +64,35 @@ func TestReadNUMATopology(t *testing.T) {
 		})
 	}
 }
+
+func TestReadNUMAMemory(t *testing.T) {
+	const valid = "numa_hit 10\nnuma_miss 1\nnuma_foreign 2\ninterleave_hit 3\nlocal_node 7\nother_node 4\n"
+	want := model.NUMAMemoryStats{Node: 2, NUMAHit: 10, NUMAMiss: 1, NUMAForeign: 2, LocalNode: 7, OtherNode: 4}
+	tests := []struct {
+		name, data, wantErr string
+	}{
+		{name: "valid", data: valid},
+		{name: "missing counter", data: "numa_hit 10\n", wantErr: "numa_miss is missing"},
+		{name: "invalid counter", data: "numa_hit x\n", wantErr: "parse memory counters of NUMA node 2"},
+		{name: "missing file", wantErr: "read memory counters of NUMA node 2"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sys := t.TempDir()
+			dir := filepath.Join(sys, "devices/system/node/node2")
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if tt.data != "" {
+				if err := os.WriteFile(filepath.Join(dir, "numastat"), []byte(tt.data), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got, err := Collector{SysRoot: sys}.ReadNUMAMemory([]model.NUMANode{{Node: 2}})
+			assertErrorContains(t, err, tt.wantErr)
+			if tt.wantErr == "" && !reflect.DeepEqual(got, []model.NUMAMemoryStats{want}) {
+				t.Fatalf("got %+v, want %+v", got, want)
+			}
+		})
+	}
+}

@@ -89,3 +89,53 @@ func (c Collector) readInterfaceNUMANode(iface string) (int, error) {
 	}
 	return node, nil
 }
+
+func (c Collector) ReadNUMAMemory(nodes []model.NUMANode) ([]model.NUMAMemoryStats, error) {
+	result := make([]model.NUMAMemoryStats, 0, len(nodes))
+	for _, node := range nodes {
+		data, err := os.ReadFile(filepath.Join(c.SysRoot, "devices/system/node", fmt.Sprintf("node%d", node.Node), "numastat"))
+		if err != nil {
+			return nil, fmt.Errorf("read memory counters of NUMA node %d: %w", node.Node, err)
+		}
+		stats, err := parseNUMAStat(string(data))
+		if err != nil {
+			return nil, fmt.Errorf("parse memory counters of NUMA node %d: %w", node.Node, err)
+		}
+		stats.Node = node.Node
+		result = append(result, stats)
+	}
+	return result, nil
+}
+
+func parseNUMAStat(data string) (model.NUMAMemoryStats, error) {
+	var stats model.NUMAMemoryStats
+	missing := map[string]*uint64{
+		"numa_hit":     &stats.NUMAHit,
+		"numa_miss":    &stats.NUMAMiss,
+		"numa_foreign": &stats.NUMAForeign,
+		"local_node":   &stats.LocalNode,
+		"other_node":   &stats.OtherNode,
+	}
+	for line := range strings.Lines(data) {
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			continue
+		}
+		target, ok := missing[fields[0]]
+		if !ok {
+			continue
+		}
+		value, err := strconv.ParseUint(fields[1], 10, 64)
+		if err != nil {
+			return model.NUMAMemoryStats{}, fmt.Errorf("%s: %w", fields[0], err)
+		}
+		*target = value
+		delete(missing, fields[0])
+	}
+	for _, name := range []string{"numa_hit", "numa_miss", "numa_foreign", "local_node", "other_node"} {
+		if _, ok := missing[name]; ok {
+			return model.NUMAMemoryStats{}, fmt.Errorf("%s is missing", name)
+		}
+	}
+	return stats, nil
+}

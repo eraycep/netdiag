@@ -63,6 +63,22 @@ type Sample struct {
 	Qdisc        QdiscStats      `json:"qdisc"`
 	CPU          CPUStats        `json:"cpu"`
 	Process      *ProcessStats   `json:"process,omitempty"`
+	// Only collected on hosts with more than one NUMA node.
+	NUMAMemory []NUMAMemoryStats `json:"numa_memory,omitempty"`
+}
+
+// NUMAMemoryStats holds one node's cumulative page allocation counters. They
+// are host-wide and named after the kernel's numastat fields.
+type NUMAMemoryStats struct {
+	Node int `json:"node"`
+	// Allocated here as intended, or here although another node was preferred.
+	NUMAHit  uint64 `json:"numa_hit"`
+	NUMAMiss uint64 `json:"numa_miss"`
+	// Intended for this node but allocated on another one.
+	NUMAForeign uint64 `json:"numa_foreign"`
+	// Allocated here by a CPU on this node, or by a CPU on another node.
+	LocalNode uint64 `json:"local_node"`
+	OtherNode uint64 `json:"other_node"`
 }
 
 type TCPStats struct {

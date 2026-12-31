@@ -165,6 +165,7 @@ than serialized.
 | Interface packets, bytes, drops and errors | `/sys/class/net/*/statistics` | selected interface |
 | IRQ counts and affinity | `/proc/interrupts`, `/proc/irq/*/smp_affinity_list`, `/sys/class/net/*/device/msi_irqs` | selected interface when discoverable |
 | NUMA placement | `/sys/class/net/*/device/numa_node`, `/sys/devices/system/node/node*/cpulist` | selected interface and host nodes, read once |
+| NUMA page allocations | `/sys/devices/system/node/node*/numastat` | host-wide per node, multi-node hosts only |
 | Qdisc counters | `tc -s qdisc show dev <iface>` | selected interface |
 | TCP retransmit tracepoint count | eBPF `tcp_retransmit_skb` | host-wide |
 | Completed TCP connect latency histogram | eBPF connect kprobes and `inet_sock_set_state` | host-wide, IPv4 and IPv6 |
@@ -191,6 +192,7 @@ Optional collectors:
 - `proc_pid_schedstat`
 - `proc_interrupts`
 - `numa_topology`
+- `numa_memory`
 - `tc_qdisc`
 - `ss_tcp_info`
 - `ebpf_tcp_retransmit`
@@ -216,6 +218,12 @@ remote placement can be intentional. Comparison shows the remote share as
 `remote NUMA interrupts` when either capture has it. The share is unavailable
 when the interface's node is unknown or has no CPUs, when all CPUs share one
 node, or when interrupt counters have gaps or resets.
+
+On hosts with more than one node, that finding also shows how many page
+allocations landed on a different node than the allocating CPU (`other_node`)
+or missed their preferred node (`numa_miss`). Comparison shows the first as
+`remote NUMA page allocations (host-wide)`. These counters cover the whole host,
+not just network traffic, so they never produce a finding by themselves.
 
 When eBPF per-flow retransmission data is available, TCP retransmission findings
 include the top IPv4 and IPv6 flow tuples as supporting evidence. If the serialized flow
@@ -535,6 +543,9 @@ the next engineering direction.
   Bonds, bridges, VLANs, virtio devices and many single-socket machines do not
   report one. Interrupt counts can understate remote work under heavy load,
   when the kernel polls instead of taking interrupts.
+- NUMA page counters record where memory was allocated, not where it was later
+  accessed. They stay at zero when the `vm.numa_stat` sysctl is 0, which is
+  reported as unavailable.
 - IRQ-to-interface matching depends on kernel/driver naming and sysfs metadata.
 - CPU concentration findings are conservative correlations, not proof that CPU
   contention caused latency.

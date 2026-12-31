@@ -132,3 +132,88 @@ func TestNUMACPUEvidence(t *testing.T) {
 		t.Fatalf("got %q without topology", got)
 	}
 }
+
+// withNUMAMemory grows node 0 by 600 local and 100 remote allocations, and
+// node 1 by 100 local and 200 remote allocations, 50 of them misses.
+func withNUMAMemory(r model.Recording) model.Recording {
+	for i := range r.Samples {
+		n := uint64(i)
+		r.Samples[i].NUMAMemory = []model.NUMAMemoryStats{
+			{Node: 0, LocalNode: 9000 + 300*n, OtherNode: 50 * n},
+			{Node: 1, LocalNode: 50 * n, OtherNode: 9000 + 100*n, NUMAMiss: 70 + 25*n},
+		}
+	}
+	return r
+}
+
+func TestNUMAMemory(t *testing.T) {
+	findings, err := Analyze(withNUMAMemory(numaRecording(0, 0, 2000, 0)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidence := strings.Join(findings[len(findings)-1].Evidence, "\n")
+	for _, want := range []string{"host-wide, 300 of 1000 page allocations (30.0%)", "50 page allocations missed"} {
+		if !strings.Contains(evidence, want) {
+			t.Fatalf("evidence lacks %q: %s", want, evidence)
+		}
+	}
+	// The counters are host-wide, so they must not produce a finding alone.
+	findings, err = Analyze(withNUMAMemory(numaRecording(2000, 0, 0, 0)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 1 {
+		t.Fatalf("got findings from memory counters alone: %+v", findings)
+	}
+
+	const name = "remote NUMA page allocations (host-wide)"
+	for _, tt := range []struct {
+		baseline model.Recording
+		want     string
+	}{
+		{withNUMAMemory(numaRecording(0, 0, 0, 0)), "300/1000 allocations (30.0%)"},
+		{numaRecording(0, 0, 0, 0), "unavailable"},
+	} {
+		c, err := Compare(tt.baseline, withNUMAMemory(numaRecording(0, 0, 0, 0)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, change := range c.KeyDeltaChanges {
+			if change.Name == name {
+				found = true
+				if change.BaselineDisplay != tt.want || change.IncidentDisplay != "300/1000 allocations (30.0%)" {
+					t.Fatalf("unexpected change: %+v", change)
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("%q is missing", name)
+		}
+	}
+}
+
+func TestNUMAMemoryUnavailable(t *testing.T) {
+	tests := map[string]func(*model.Recording){
+		"missing sample":   func(r *model.Recording) { r.Samples[1].NUMAMemory = nil },
+		"counter reset":    func(r *model.Recording) { r.Samples[1].NUMAMemory[0].LocalNode = 1 },
+		"node set changed": func(r *model.Recording) { r.Samples[2].NUMAMemory[1].Node = 2 },
+		"no growth": func(r *model.Recording) {
+			for i := range r.Samples {
+				r.Samples[i].NUMAMemory = make([]model.NUMAMemoryStats, 2)
+			}
+		},
+		"collector unavailable": func(r *model.Recording) {
+			r.Collectors = []model.CollectorManifest{{CollectorName: "numa_memory", Status: model.CollectorUnavailable}}
+		},
+	}
+	for name, change := range tests {
+		t.Run(name, func(t *testing.T) {
+			r := withNUMAMemory(numaRecording(0, 0, 0, 0))
+			change(&r)
+			if got := measureNUMAMemory(r); got != nil {
+				t.Fatalf("got %+v, want nil", got)
+			}
+		})
+	}
+}

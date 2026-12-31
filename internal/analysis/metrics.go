@@ -15,6 +15,7 @@ type intervalMetrics struct {
 	events  *uint64
 	process *model.ProcessStats
 	numa    *numaInterrupts
+	memory  *numaMemory
 }
 
 type tcpDelta struct {
@@ -66,6 +67,7 @@ func measureInterval(r model.Recording) intervalMetrics {
 	}
 	m.resets = detectCounterResets(r.Samples, r.Version >= 3)
 	m.numa = measureNUMAInterrupts(r)
+	m.memory = measureNUMAMemory(r)
 	first, last := &r.Samples[0], &r.Samples[len(r.Samples)-1]
 	tcp := !m.resets.tcp && collectorAvailable(r, "proc_tcp")
 	iface := !m.resets.iface && collectorAvailable(r, "interface_stats")

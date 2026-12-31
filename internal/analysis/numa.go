@@ -162,3 +162,59 @@ func numaInterruptsDisplay(n *numaInterrupts) string {
 	}
 	return fmt.Sprintf("%d/%d interrupts (%.1f%%)", n.remote, n.total, n.remoteShare()*100)
 }
+
+// numaMemory is the growth of the host-wide page allocation counters.
+type numaMemory struct {
+	total  uint64
+	remote uint64 // allocated on a node other than the allocating CPU's
+	missed uint64 // allocated on a node other than the preferred one
+}
+
+// measureNUMAMemory returns nil when the counters have gaps, resets or a
+// changed node set, or did not grow. They stay at zero when vm.numa_stat is 0.
+func measureNUMAMemory(r model.Recording) *numaMemory {
+	if len(r.Samples) < 2 || !collectorAvailable(r, "numa_memory") {
+		return nil
+	}
+	var result numaMemory
+	for i := 1; i < len(r.Samples); i++ {
+		previous, current := r.Samples[i-1].NUMAMemory, r.Samples[i].NUMAMemory
+		if len(previous) < 2 || len(previous) != len(current) {
+			return nil
+		}
+		for j, c := range current {
+			p := previous[j]
+			if p.Node != c.Node || c.LocalNode < p.LocalNode || c.OtherNode < p.OtherNode || c.NUMAMiss < p.NUMAMiss {
+				return nil
+			}
+			result.remote += c.OtherNode - p.OtherNode
+			result.total += c.LocalNode - p.LocalNode + c.OtherNode - p.OtherNode
+			result.missed += c.NUMAMiss - p.NUMAMiss
+		}
+	}
+	if result.total == 0 {
+		return nil
+	}
+	return &result
+}
+
+func numaMemoryEvidence(m *numaMemory) []string {
+	if m == nil {
+		return nil
+	}
+	evidence := []string{fmt.Sprintf(
+		"host-wide, %d of %d page allocations (%.1f%%) were on a different node than the allocating CPU; this is not specific to network traffic",
+		m.remote, m.total, float64(m.remote)/float64(m.total)*100,
+	)}
+	if m.missed > 0 {
+		evidence = append(evidence, fmt.Sprintf("host-wide, %d page allocations missed their preferred NUMA node", m.missed))
+	}
+	return evidence
+}
+
+func numaMemoryDisplay(m *numaMemory) string {
+	if m == nil {
+		return "unavailable"
+	}
+	return fmt.Sprintf("%d/%d allocations (%.1f%%)", m.remote, m.total, float64(m.remote)/float64(m.total)*100)
+}
